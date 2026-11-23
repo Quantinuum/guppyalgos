@@ -11,7 +11,8 @@ from guppylang.std.angles import angle
 from guppylang.std.builtins import Function, array, comptime, nat
 from guppylang.std.quantum import crz, qubit, rz
 
-from guppyalgos.primitives.pauli.pauli_exp import cntrl_pauli_exp, pauli_exp
+from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
+from guppyalgos.primitives.pauli.pauli_exp.pauli_exp import _legacy_controlled_pauli_exp
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 
 
@@ -146,7 +147,7 @@ def cntrl_trotter_from_sequence[n_state_q: nat](
         Function[[qubit, array[qubit, n_state_qubits], angle], None], n_terms
     ]:
         return [
-            cntrl_pauli_exp(
+            _legacy_controlled_pauli_exp(
                 term.string,
                 n_state_qubits,
                 cx_ladder,

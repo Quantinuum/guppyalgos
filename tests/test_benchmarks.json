@@ -50,7 +50,6 @@
     "tests/primitives/gate_decompositions/cnx/test_cnz.py": 14.464,
     "tests/primitives/measurement/test_operator_averaging.py": 16.299,
     "tests/primitives/measurement/test_qft_and_measure.py": 7.771,
-    "tests/primitives/pauli/pauli_exp/test_controlled_pauli_exp.py": 32.754,
     "tests/primitives/pauli/pauli_exp/test_pauli_exp.py": 3.658,
     "tests/primitives/pauli/pauli_exp/test_pauli_exp_comp_rus.py": 16.379,
     "tests/primitives/pauli/pauli_exp_depth1/test_pauli_phasor_depth1.py": 7.366,
