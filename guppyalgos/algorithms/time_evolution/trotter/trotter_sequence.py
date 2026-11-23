@@ -8,10 +8,17 @@ import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.builtins import Function, array, comptime, nat
+from guppylang.std.builtins import (
+    Function,
+    array,
+    comptime,
+    control,
+    dagger,
+    nat,
+)
 from guppylang.std.quantum import crz, qubit, rz
 
-from guppyalgos.primitives.pauli.pauli_exp import cntrl_pauli_exp, pauli_exp
+from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 
 
@@ -140,21 +147,74 @@ def cntrl_trotter_from_sequence[n_state_q: nat](
 
         return empty_cntrl_trotter_step
 
+    rotation = rz
+    if controlled_rz_method is not crz:
+
+        @guppy.unitary
+        class custom_rotation:
+            # Preserve the old single-control rotation callback. The other
+            # modes use the standard RZ decomposition.
+            @guppy(daggerable=True)
+            @no_type_check
+            def __call__(q: qubit, theta: angle) -> None:
+                rz(q, theta)
+
+            @guppy
+            @no_type_check
+            def controlled[n: nat](
+                q: qubit, theta: angle, controls: array[qubit, n]
+            ) -> None:
+                if n == 1:
+                    controlled_rz_method(controls[0], q, theta)
+                else:
+                    with control(controls):
+                        rz(q, theta)
+
+            @guppy
+            @no_type_check
+            def ctrl_daggered[n: nat](
+                q: qubit, theta: angle, controls: array[qubit, n]
+            ) -> None:
+                if n == 1:
+                    controlled_rz_method(controls[0], q, -theta)
+                else:
+                    with control(controls), dagger:
+                        rz(q, theta)
+
+        rotation = custom_rotation
+
+    def controlled_exponential(
+        pauli_string: zqo.String,
+    ) -> GuppyFunctionDefinition[[qubit, array[qubit, n_state_q], angle], None]:
+        if pauli_string.is_identity():
+
+            @guppy
+            @no_type_check
+            def identity_phase(
+                flag: qubit, qs: array[qubit, n_state_qubits], theta: angle
+            ) -> None:
+                rz_method(flag, -theta / 2)
+
+            return identity_phase
+
+        exponential = pauli_exp(pauli_string, n_state_qubits, cx_ladder, rotation)
+
+        @guppy
+        @no_type_check
+        def controlled_term(
+            flag: qubit, qs: array[qubit, n_state_qubits], theta: angle
+        ) -> None:
+            with control(flag):
+                exponential(qs, theta)
+
+        return controlled_term
+
     @guppy.comptime
     @no_type_check
     def cntrl_pauli_exponentials() -> array[
         Function[[qubit, array[qubit, n_state_qubits], angle], None], n_terms
     ]:
-        return [
-            cntrl_pauli_exp(
-                term.string,
-                n_state_qubits,
-                cx_ladder,
-                controlled_rz_method,
-                rz_method,
-            )
-            for term in ham_terms
-        ]
+        return [controlled_exponential(term.string) for term in ham_terms]
 
     @guppy
     @no_type_check

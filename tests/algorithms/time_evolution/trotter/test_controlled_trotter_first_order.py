@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 import zixy.qubit.operator as zqo
 from guppylang import guppy
-from guppylang.std.angles import pi
+from guppylang.std.angles import angle, pi
 from guppylang.std.builtins import array
 from guppylang.std.debug import state_output
-from guppylang.std.quantum import crz, discard_array, h, qubit
+from guppylang.std.quantum import crz, discard, discard_array, h, qubit
 from pytest_lazy_fixtures import lf as lazy_fixture
 from scipy.linalg import expm
 
@@ -204,6 +204,33 @@ def test_cntrl_trotter_single_qubit_z() -> None:
 
     assert_allclose_ignorephase(crz_state, expected_state)
     np.testing.assert_allclose(crz_state[1] / crz_state[0], expected_phase, atol=1e-8)
+
+
+def test_cntrl_trotter_custom_rz() -> None:
+    """Check the legacy rotation override is used inside the controlled gadget."""
+
+    @guppy
+    @no_type_check
+    def doubled_rz(ctrl: qubit, target: qubit, theta: angle) -> None:
+        crz(ctrl, target, 2 * theta)
+
+    controlled_step = cntrl_trotter_first_order(
+        zqo.RealTermSum.from_str("(0.5, Z0)"), 1, controlled_rz_method=doubled_rz
+    )
+
+    @guppy
+    @no_type_check
+    def main() -> None:
+        flag = qubit()
+        h(flag)
+        state = qarray(1)
+        controlled_step(flag, state, 0.5)
+        state_output("result_state", flag, state[0])
+        discard(flag)
+        discard_array(state)
+
+    result = get_statevector(main, 2)
+    np.testing.assert_allclose(result[1] / result[0], np.exp(-0.25j * np.pi))
 
 
 def test_cntrl_trotter_identity_and_single_qubit_z() -> None:
