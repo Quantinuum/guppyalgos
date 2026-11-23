@@ -1,33 +1,61 @@
-"""Hamiltonian Simulation using Trotterization."""
+"""Hamiltonian simulation using repeated Trotter steps."""
+
+from __future__ import annotations
 
 from typing import no_type_check
 
 from guppylang import guppy
-from guppylang.std.builtins import Function, array, nat
+from guppylang.std.builtins import Unitary, array, control, dagger, nat
 from guppylang.std.quantum import qubit
 
 
-@guppy
-@no_type_check
-def ham_sim_trotter[n_state_q: nat](
-    state_qreg: array[qubit, n_state_q],
-    trotter_step: Function[[array[qubit, n_state_q], float], None],
-    n_steps: int,
-    time_step: float,
-) -> None:
-    """Apply a full Hamiltonian simulation using Trotter steps.
+@guppy.unitary
+class ham_sim_trotter:
+    """Simulate Hamiltonian evolution by repeating a unitary Trotter step."""
 
-    Preserves the order of terms in the provided Trotter step sequence.
+    @guppy(controllable=True)
+    @no_type_check
+    def __call__[n: nat](
+        state_qreg: array[qubit, n],
+        step: Unitary[[array[qubit, n], float], None],
+        n_steps: int,
+        time_step: float,
+    ) -> None:
+        """Repeat a Trotter step on the state register.
 
-    Args:
-        state_qreg: The quantum state register to evolve.
-        trotter_step: A Guppy function implementing a single Trotter step.
-        n_steps: The number of Trotter steps to apply.
-        time_step: The time step for each Trotter step.
+        Args:
+            state_qreg: State register to evolve.
+            step: Unitary that evolves the register for one time step.
+            n_steps: Step count. Nonpositive counts leave the state unchanged.
+            time_step: Evolution time per step.
 
-    Returns:
-        None.
+        """
+        for _ in range(n_steps):
+            step(state_qreg, time_step)
 
-    """
-    for _ in range(n_steps):
-        trotter_step(state_qreg, time_step)
+    @guppy
+    @no_type_check
+    def daggered[n: nat](
+        state_qreg: array[qubit, n],
+        step: Unitary[[array[qubit, n], float], None],
+        n_steps: int,
+        time_step: float,
+    ) -> None:
+        """Repeat the adjoint step."""
+        for _ in range(n_steps):
+            with dagger:
+                step(state_qreg, time_step)
+
+    @guppy
+    @no_type_check
+    def ctrl_daggered[n: nat, m: nat](
+        state_qreg: array[qubit, n],
+        step: Unitary[[array[qubit, n], float], None],
+        n_steps: int,
+        time_step: float,
+        controls: array[qubit, m],
+    ) -> None:
+        """Repeat the controlled adjoint step."""
+        for _ in range(n_steps):
+            with control(controls), dagger:
+                step(state_qreg, time_step)

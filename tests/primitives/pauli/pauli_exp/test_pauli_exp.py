@@ -7,17 +7,21 @@ from typing import no_type_check
 import pytest
 import zixy.qubit.operator as zqo
 from guppylang import guppy
-from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.builtins import array
+from guppylang.std.builtins import Unitary, array
 from guppylang.std.quantum import qubit, rz
 
 from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
-from guppyalgos.primitives.subroutines.ladders import CXLadderLinear, Ladder
-from guppyalgos.testing import assert_allclose_ignorephase, get_unitary
+from guppyalgos.primitives.subroutines.ladders import (
+    CXLadderLinear,
+    CXLadderLog,
+    Ladder,
+)
+from guppyalgos.testing import assert_unitary_modifiers
 from tests.primitives.pauli.pauli_exp.pauli_exp_helpers import pauli_exp_matrix
 
 REPRESENTATIVE_2Q_STRINGS = [
+    "I0 I1",
     "X0 Y1",
     "Z0 Z1",
     "I0 X1",
@@ -40,7 +44,7 @@ def pauli_exp_test_fn(
     pauli_string: zqo.String,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
+    rz_method: Unitary[[qubit, angle], None],
 ) -> None:
     """Test the pauli exponential implementation against the matrix exponential.
 
@@ -58,22 +62,21 @@ def pauli_exp_test_fn(
             exponentiated
         n_state_qubits: number of qubits in the register to apply the Pauli exponential
         cx_ladder (Ladder): CX ladder implementing Ladder protocol.
-        rz_method (GuppyFunctionDefinition): RZ decomposition method to use for the R
+        rz_method (Unitary): RZ decomposition method to use for the R
 
     """
     pauli_g = pauli_exp(pauli_string, n_state_qubits, cx_ladder, rz_method)
 
     theta = 0.7
 
-    @guppy
+    @guppy(unitary=True)
     @no_type_check
     def main(state_qreg: array[qubit, n_state_qubits]) -> None:
         pauli_g(state_qreg, angle(theta))
 
-    guppy_u = get_unitary(main, n_state_qubits)
     u_mat = pauli_exp_matrix(pauli_string, n_state_qubits, theta, little_endian=True)
 
-    assert_allclose_ignorephase(u_mat, guppy_u)
+    assert_unitary_modifiers(main, n_state_qubits, expected_unitary=u_mat)
 
 
 @pytest.mark.parametrize(
@@ -90,7 +93,7 @@ def test_pauli_exp_2q(
     p_str: str,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
+    rz_method: Unitary[[qubit, angle], None],
 ) -> None:
     """Test 2-qubit pauli exponentials over various pauli strings and methods."""
     pauli_string = zqo.String.from_str(p_str, n_state_qubits)
@@ -111,7 +114,7 @@ def test_pauli_exp_3q(
     p_str: str,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
+    rz_method: Unitary[[qubit, angle], None],
 ) -> None:
     """Test 3-qubit pauli exponentials over various pauli strings and methods."""
     pauli_string = zqo.String.from_str(p_str, n_state_qubits)
@@ -132,23 +135,14 @@ def test_pauli_exp_4q(
     p_str: str,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
+    rz_method: Unitary[[qubit, angle], None],
 ) -> None:
     """Test 4-qubit pauli exponentials over various pauli strings and methods."""
     pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
 
 
-def test_pauli_exp_invalid_pauli() -> None:
-    """Test that pauli exponential raises error for invalid pauli strings.
-
-    The pauli exponential requires at least 1 non-identity Pauli operator. This
-    test checks that a ValueError is raised for the all-identity case.
-    """
-    pauli_string = zqo.String.from_str("I0 I1 I2", 3)
-
-    with pytest.raises(
-        ValueError,
-        match="Pauli exponential requires at least 1 non-identity Pauli operators",
-    ):
-        pauli_exp(pauli_string, 3, CXLadderLinear, rz)
+@pytest.mark.parametrize(("p_str", "width"), [("Z0", 1), ("Y0 X2", 3), ("X0 Y2 Z3", 4)])
+def test_pauli_exp_log_ladder(p_str: str, width: int) -> None:
+    """Check modifiers on single-qubit and sparse logarithmic ladders."""
+    pauli_exp_test_fn(zqo.String.from_str(p_str, width), width, CXLadderLog, rz)

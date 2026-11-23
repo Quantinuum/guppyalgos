@@ -1,5 +1,8 @@
-"""Conjugation of a unitary by a daggerable function."""
+"""Conjugation boxes."""
 
-from .conjugation_box import ConjugationBox
+from .conjugation_box import (
+    ConjugationBox,
+    ConjugationBoxParams,
+)
 
-__all__ = ["ConjugationBox"]
+__all__ = ["ConjugationBox", "ConjugationBoxParams"]
