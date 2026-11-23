@@ -15,7 +15,11 @@ from guppylang.std.quantum import cx, cz, h, qubit, rx, ry, rz, sdg, x
 from numpy.typing import NDArray
 from scipy.linalg import expm
 
-from guppyalgos.primitives.subroutines.conjugation import ConjugationBox
+from guppyalgos.primitives.pauli import pauli_to_z_basis
+from guppyalgos.primitives.subroutines.conjugation import (
+    ConjugationBox,
+    ConjugationBoxParams,
+)
 from guppyalgos.testing import assert_unitary_modifiers
 
 
@@ -254,3 +258,49 @@ def test_nested_compose_modifiers(
         box.compose(qs)
 
     assert_unitary_modifiers(circuit, width, expected_unitary=case.matrix)
+
+
+@pytest.mark.parametrize(
+    "include_z",
+    [
+        pytest.param(False, id="single-x"),
+        pytest.param(True, id="z-then-x"),
+    ],
+)
+def test_parameterized_box_basis_closure_modifiers(include_z: bool) -> None:
+    """Check that each parameterized box preserves its captured Pauli basis."""
+
+    @guppy(unitary=True)
+    @no_type_check
+    def rotate(qs: array[qubit, 1], theta: angle) -> None:
+        rz(qs[0], theta)
+
+    def make_gadget(pauli: str) -> GuppyFunctionDefinition:
+        basis = pauli_to_z_basis(zqp.String.from_str(pauli, 1), 1)
+
+        @guppy(daggerable=True)
+        @no_type_check
+        def g(qs: array[qubit, 1]) -> None:
+            basis(qs)
+
+        @guppy(unitary=True)
+        @no_type_check
+        def gadget(qs: array[qubit, 1]) -> None:
+            box = ConjugationBoxParams(g, rotate)
+            box.compose(qs, angle(1.0))
+
+        return gadget
+
+    z_gadget, x_gadget = make_gadget("Z0"), make_gadget("X0")
+
+    @guppy.comptime(unitary=True)
+    @no_type_check
+    def circuit(qs: array[qubit, 1]) -> None:
+        if include_z:
+            z_gadget(qs)
+        x_gadget(qs)
+
+    expected = -1j * np.array([[0, 1], [1, 0]])
+    if include_z:
+        expected = expected @ np.diag([-1j, 1j])
+    assert_unitary_modifiers(circuit, 1, expected_unitary=expected)

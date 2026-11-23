@@ -8,19 +8,27 @@ import zixy.qubit.pauli as zqp
 from guppylang import comptime, guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.builtins import array, dagger, nat
+from guppylang.std.builtins import Unitary, array, dagger, nat
 from guppylang.std.quantum import crz, qubit, rz
 
 from guppyalgos.primitives.pauli import pauli_to_z_basis
-from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
+from guppyalgos.primitives.subroutines.conjugation import ConjugationBoxParams
+from guppyalgos.primitives.subroutines.ladders import (
+    CXLadderLinear,
+    CXLadderLog,
+    Ladder,
+)
+
+# The built-in ladders implement the Guppy protocol structurally.
+type _CXLadder = type[Ladder] | type[CXLadderLinear] | type[CXLadderLog]
 
 
 def pauli_exp[n_state_q: nat](
     pauli_string: zqp.String,
     n_qubits: int,
-    cx_ladder: type[Ladder] = CXLadderLog,
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None] = rz,
-) -> GuppyFunctionDefinition[[array[qubit, n_state_q], angle], None]:
+    cx_ladder: _CXLadder = CXLadderLog,
+    rz_method: Unitary[[qubit, angle], None] = rz,
+) -> Unitary[[array[qubit, n_state_q], angle], None]:
     r"""Generate a guppy function to apply the exponential of a Pauli string.
 
     The Pauli exponential is implemented using the standard decomposition into basis
@@ -35,6 +43,11 @@ def pauli_exp[n_state_q: nat](
     \cdot R_Z(\theta) \cdot CX_{ladder} \cdot B
     $$
 
+    The gadget supports control and dagger and requires a unitary RZ callback.
+    The conjugation box combines the basis change and CX ladder in its
+    uncontrolled preparation ``G``. External controls apply only to the terminal
+    rotation.
+
     Where $P$ is the Pauli string to be exponentiated, $B$ is the basis change
     to the Z basis, $CX_{ladder}$ is the CX ladder entangling the qubits acted on
     by the Pauli string, and $R_Z(\theta)$ is the RZ rotation on the target qubit
@@ -44,11 +57,11 @@ def pauli_exp[n_state_q: nat](
 
         from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
         from guppylang.std.quantum import rz, qubit
-        from guppyalgos.primitives.subroutines.ladders import LinearCXLadder
+        from guppyalgos.primitives.subroutines.ladders import CXLadderLinear
         import zixy.qubit.pauli as zqp
         n_state_qubits = 4
         pauli_string = zqp.String.from_str("Z0 X1 Y2 Z3", n_state_qubits)
-        cx_ladder_method = LinearCXLadder
+        cx_ladder_method = CXLadderLinear
         rz_method = rz
         pauli_gadget = pauli_exp(
             pauli_string, n_state_qubits, cx_ladder_method, rz_method
@@ -60,7 +73,7 @@ def pauli_exp[n_state_q: nat](
             exponentiated
         n_qubits: number of qubits in the register to apply the Pauli exponential on
         cx_ladder (Ladder): CXLadder method to use for the CX ladder
-        rz_method (GuppyFunctionDefinition): RZ decomposition method to use for the RZ
+        rz_method: Unitary RZ implementation.
 
     """
     if pauli_string.is_identity():
@@ -68,33 +81,28 @@ def pauli_exp[n_state_q: nat](
             "Pauli exponential requires at least 1 non-identity Pauli operators"
         )
 
-    basis_change = pauli_to_z_basis(pauli_string=pauli_string, size=n_qubits)
+    change_basis = pauli_to_z_basis(pauli_string, n_qubits)
+    support = sorted(pauli_string.get_dict())
+    parity_qubit = support[-1]
 
-    pauli_indices = list(pauli_string.get_dict().keys())
-
-    @guppy
+    @guppy.comptime(daggerable=True)
     @no_type_check
-    def pauli_gadget_fn(qreg: array[qubit, comptime(n_qubits)], angle: angle) -> None:
-        ladder = cx_ladder()
-        basis_change(qreg)
-        indices = comptime(pauli_indices)
-        # Move the active support out, then restore it before undoing the basis.
-        qubit_subset = array(qreg.take(i) for i in indices)
+    def compute_parity(qs: array[qubit, n_qubits]) -> None:
+        change_basis(qs)
+        if len(support) > 1:
+            # Borrow the supported qubits as an array in ladder order.
+            cx_ladder().ascending([qs[index] for index in support])
 
-        if len(qubit_subset) > 1:
-            ladder.ascending(qubit_subset)
+    @guppy(unitary=True)
+    @no_type_check
+    def rotate(qs: array[qubit, comptime(n_qubits)], theta: angle) -> None:
+        rz_method(qs[comptime(parity_qubit)], theta)
 
-        rz_method(qubit_subset[comptime(len(pauli_indices) - 1)], angle)
-
-        if len(qubit_subset) > 1:
-            with dagger:
-                ladder.ascending(qubit_subset)
-
-        for i in range(comptime(len(pauli_indices))):
-            qreg.put(qubit_subset.take(i), indices[i])
-        qubit_subset.discard_all_taken()
-        with dagger:
-            basis_change(qreg)
+    @guppy(unitary=True)
+    @no_type_check
+    def pauli_gadget_fn(qs: array[qubit, comptime(n_qubits)], theta: angle) -> None:
+        box = ConjugationBoxParams(compute_parity, rotate)
+        box.compose(qs, theta)
 
     return pauli_gadget_fn
 

@@ -54,10 +54,17 @@ U_P(\theta)=e^{-i\theta P/2}.
 $$
 
 ```{code-cell} ipython3
-from guppyalgos.primitives.pauli.pauli_exp import cntrl_pauli_exp, pauli_exp
+from guppylang import guppy
+from guppylang.std.angles import angle
+from guppylang.std.builtins import array, control
+from guppylang.std.quantum import qubit
+from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
 
 pauli_gadget = pauli_exp(pauli_string, n_qubits=2)
-controlled_pauli_gadget = cntrl_pauli_exp(pauli_string, n_qubits=2)
+@guppy
+def evolve_if_flagged(flag: qubit, qs: array[qubit, 2], theta: angle) -> None:
+    with control(flag):
+        pauli_gadget(qs, theta)
 ```
 
 The input may contain any tensor product of $I$, $X$, $Y$, and $Z$. Only its
@@ -81,8 +88,7 @@ For $P = Z_0X_1$, the ordinary gadget is:
 \end{tikzcd}
 ```
 
-The controlled form uses the same basis changes and parity ladder, but the
-external qubit controls the central rotation:
+The external qubit selects between identity and the Pauli exponential:
 
 $$
 C(U_P)=|0\rangle\!\langle 0|\otimes I
@@ -90,7 +96,7 @@ C(U_P)=|0\rangle\!\langle 0|\otimes I
 $$
 
 ```{tikz}
-:alt: A controlled Pauli gadget for Z on q_0 and X on q_1. The parity ladder surrounds an RZ rotation on q_1 controlled by an external control qubit.
+:alt: A controlled Pauli gadget for Z on q_0 and X on q_1. The external qubit controls the RZ rotation. The Hadamards and parity CNOTs are unconditional.
 
 \begin{tikzcd}[column sep=0.7cm]
 \lstick{$c$}      & \qw      & \qw      & \ctrl{2}              & \qw      & \qw      & \qw \\
@@ -102,11 +108,12 @@ $$
 - Basis changes map every non-identity Pauli to the Z basis.
 - A CX ladder computes the joint parity onto its target qubit.
 - `pauli_exp` applies `R_Z` to the parity target.
-- `cntrl_pauli_exp` replaces it with `CR_Z`, leaving the target operation
-  inactive when the external control is zero.
+- `with control` applies the external control only to the terminal rotation.
+  The basis changes and parity ladder are unconditional.
 - The CX ladder and basis changes are then uncomputed.
-- The uncontrolled factory rejects an identity string. The controlled factory
-  preserves its observable relative phase by rotating the control qubit.
+- `pauli_exp` rejects an all-identity string. For a controlled identity term,
+  apply `rz(flag, -theta / 2)` to preserve its relative phase. Controlled
+  Trotter builders handle this case directly.
 
 ### Choose the circuit construction
 
@@ -119,30 +126,27 @@ the gadget is built:
 | `pauli_string` | Required `zqp.String` | Any $I/X/Y/Z$ tensor product; `pauli_exp` requires at least one non-identity Pauli. |
 | `n_qubits` | Required integer | May be larger than the Pauli support, provided every Pauli index is in range. |
 | `cx_ladder` | `CXLadderLog` | `CXLadderLinear`, or another implementation of the `Ladder` protocol. |
-| `rz_method` | `rz` | Any compatible `(qubit, angle) -> None` guppy function, including an RUS $R_Z$ construction. |
-| `controlled_rz_method` | `crz` | For `cntrl_pauli_exp`, any compatible `(control, target, angle) -> None` guppy function. |
+| `rz_method` | `rz` | A compatible unitary Guppy function with signature `(qubit, angle) -> None`. |
 
-For example, this keeps the same $e^{-i\theta P/2}$ operation while choosing a
-linear CX ladder and a repeat-until-success rotation:
+For example, this uses a linear CX ladder and a unitary RZ implementation made
+from two half-angle rotations:
 
 ```{code-cell} ipython3
-from guppyalgos.primitives.rotations import (
-    dummy_theta_resource_state, repeat_until_success_rz,
-)
+from guppylang.std.quantum import rz
 from guppyalgos.primitives.subroutines.ladders import CXLadderLinear
 
-rus_rz = repeat_until_success_rz(dummy_theta_resource_state)
-rus_pauli_gadget = pauli_exp(
-    pauli_string,
-    n_qubits=2,
-    cx_ladder=CXLadderLinear,
-    rz_method=rus_rz,
+@guppy(unitary=True)
+def split_rz(q: qubit, theta: angle) -> None:
+    rz(q, theta / 2)
+    rz(q, theta / 2)
+
+custom_gadget = pauli_exp(
+    pauli_string, n_qubits=2, cx_ladder=CXLadderLinear, rz_method=split_rz
 )
 ```
 
-The RUS implementation changes how the central $R_Z$ is synthesized. The
-basis changes, parity ladder, angle convention, and resulting Pauli
-exponential remain the same.
+For measurement-based rotations, use the forward-only
+{doc}`depth-one Pauli phasor <examples/pauli_exponential/pauli_phasor_depth1>`.
 
 See the {doc}`Pauli-exponential notebook
 <examples/pauli_exponential/pauli_exponential>` for a

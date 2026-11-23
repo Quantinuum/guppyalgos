@@ -1,154 +1,107 @@
-"""Pauli Exponential tests."""
-
-from __future__ import annotations
+"""Pauli exponential and modifier tests."""
 
 from typing import no_type_check
 
+import numpy as np
 import pytest
 import zixy.qubit.pauli as zqp
 from guppylang import guppy
-from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.builtins import array
-from guppylang.std.quantum import qubit, rz
+from guppylang.std.builtins import array, control
+from guppylang.std.quantum import qubit
 
 from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
-from guppyalgos.primitives.subroutines.ladders import CXLadderLinear, Ladder
-from guppyalgos.testing import assert_allclose_ignorephase, get_unitary
+from guppyalgos.primitives.subroutines.ladders import CXLadderLinear, CXLadderLog
+from guppyalgos.testing import assert_unitary_modifiers
 from tests.primitives.pauli.pauli_exp.pauli_exp_helpers import pauli_exp_matrix
 
-REPRESENTATIVE_2Q_STRINGS = [
-    "X0 Y1",
-    "Z0 Z1",
-    "I0 X1",
-    "Y0 I1",
-]
 
-REPRESENTATIVE_3Q_STRINGS = [
-    "X0 Y1 Z2",
-    "Y0 Y1 Y2",
-    "I0 X1 Y2",
-    "Y0 I1 X2",
-]
-
-REPRESENTATIVE_4Q_STRINGS = [
-    "X0 Y1 Z2 Y3",
-]
-
-
-def pauli_exp_test_fn(
-    pauli_string: zqp.String,
-    n_state_qubits: int,
-    cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
+@pytest.mark.parametrize(
+    ("paulis", "width", "ladder"),
+    [
+        ("Z0", 1, CXLadderLog),
+        ("X0 Y1", 2, CXLadderLinear),
+        ("Z0 Z1", 2, CXLadderLinear),
+        ("I0 X1", 2, CXLadderLinear),
+        ("Y0 I1", 2, CXLadderLinear),
+        ("X0 Y1", 3, CXLadderLinear),
+        ("Z0 Z1", 3, CXLadderLinear),
+        ("I0 X1", 3, CXLadderLinear),
+        ("Y0 I1", 3, CXLadderLinear),
+        ("X0 Y1 Z2", 3, CXLadderLinear),
+        ("Y0 Y1 Y2", 3, CXLadderLinear),
+        ("I0 X1 Y2", 3, CXLadderLinear),
+        ("Y0 I1 X2", 3, CXLadderLinear),
+        ("Y0 X2", 3, CXLadderLog),
+        ("X0 Y1 Z2 Y3", 4, CXLadderLinear),
+    ],
+)
+def test_pauli_exp_modifiers(
+    paulis: str, width: int, ladder: type[CXLadderLinear] | type[CXLadderLog]
 ) -> None:
-    """Test the pauli exponential implementation against the matrix exponential.
-
-    This test function constructs the pauli exponential guppy function parameterized
-    over the input pauli string, number of qubits, CX ladder method and RZ method. It
-    then compares the unitary matrix obtained from simulating the guppy function against
-    the matrix exponential of the pauli string.
-
-    The edge case it tests is that of identity pauli operators in the string, which
-    should be handled correctly by the basis change and CX ladder procedures. Also when
-    the pauli string acts on less than the full qubit register.
-
-    Args:
-        pauli_string (zqp.String): zixy String representing the Pauli to be
-            exponentiated
-        n_state_qubits: number of qubits in the register to apply the Pauli exponential
-        cx_ladder (Ladder): CX ladder implementing Ladder protocol.
-        rz_method (GuppyFunctionDefinition): RZ decomposition method to use for the R
-
-    """
-    pauli_g = pauli_exp(pauli_string, n_state_qubits, cx_ladder, rz_method)
-
+    """Check all modes against the matrix exponential, including sparse supports."""
+    pauli = zqp.String.from_str(paulis, width)
+    exponential = pauli_exp(pauli, width, ladder)
     theta = 0.7
 
-    @guppy
+    @guppy(unitary=True)
     @no_type_check
-    def main(state_qreg: array[qubit, n_state_qubits]) -> None:
-        pauli_g(state_qreg, angle(theta))
+    def circuit(qs: array[qubit, width]) -> None:
+        exponential(qs, angle(theta))
 
-    guppy_u = get_unitary(main, n_state_qubits)
-    u_mat = pauli_exp_matrix(pauli_string, n_state_qubits, theta, little_endian=True)
-
-    assert_allclose_ignorephase(u_mat, guppy_u)
-
-
-@pytest.mark.parametrize(
-    ("p_str", "n_state_qubits", "cx_ladder", "rz_method"),
-    [
-        (pauli_str, n_qubits, cx_method, rz_method)
-        for pauli_str in REPRESENTATIVE_2Q_STRINGS
-        for n_qubits in [2, 3]
-        for cx_method in [CXLadderLinear]
-        for rz_method in [rz]
-    ],
-)
-def test_pauli_exp_2q(
-    p_str: str,
-    n_state_qubits: int,
-    cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
-) -> None:
-    """Test 2-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
-    pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
+    assert_unitary_modifiers(
+        circuit, width, expected_unitary=pauli_exp_matrix(pauli, width, theta)
+    )
 
 
-@pytest.mark.parametrize(
-    ("p_str", "n_state_qubits", "cx_ladder", "rz_method"),
-    [
-        (pauli_str, n_qubits, cx_method, rz_method)
-        for pauli_str in REPRESENTATIVE_3Q_STRINGS
-        for n_qubits in [3]
-        for cx_method in [CXLadderLinear]
-        for rz_method in [rz]
-    ],
-)
-def test_pauli_exp_3q(
-    p_str: str,
-    n_state_qubits: int,
-    cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
-) -> None:
-    """Test 3-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
-    pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
+def test_pauli_exp_nested_control() -> None:
+    """Check that controlling a controlled Pauli exponential activates both controls."""
+    pauli = zqp.String.from_str("Y0 X1", 2)
+    theta = -0.19
+    exponential = pauli_exp(pauli, 2)
+
+    @guppy(unitary=True)
+    @no_type_check
+    def apply_controlled(flag: qubit, targets: array[qubit, 2]) -> None:
+        with control(flag):
+            exponential(targets, angle(theta))
+
+    @guppy.comptime(unitary=True)
+    @no_type_check
+    def circuit(qs: array[qubit, 3]) -> None:
+        apply_controlled(qs[0], [qs[1], qs[2]])
+
+    expected = np.eye(8, dtype=complex)
+    expected[4:, 4:] = pauli_exp_matrix(pauli, 2, theta)
+    assert_unitary_modifiers(circuit, 3, expected_unitary=expected)
 
 
-@pytest.mark.parametrize(
-    ("p_str", "n_state_qubits", "cx_ladder", "rz_method"),
-    [
-        (pauli_str, n_qubits, cx_method, rz_method)
-        for pauli_str in REPRESENTATIVE_4Q_STRINGS
-        for n_qubits in [4]
-        for cx_method in [CXLadderLinear]
-        for rz_method in [rz]
-    ],
-)
-def test_pauli_exp_4q(
-    p_str: str,
-    n_state_qubits: int,
-    cx_ladder: type[Ladder],
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None],
-) -> None:
-    """Test 4-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
-    pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
+@pytest.mark.parametrize("width", [1, 2], ids=["z0-x0", "zz-xx"])
+def test_mixed_pauli_exponentials(width: int) -> None:
+    """Preserve distinct same-width Pauli callbacks under modifiers."""
+    z_term = zqp.String.from_str(" ".join(f"Z{i}" for i in range(width)), width)
+    x_term = zqp.String.from_str(" ".join(f"X{i}" for i in range(width)), width)
+    z_exp = pauli_exp(z_term, width)
+    x_exp = pauli_exp(x_term, width)
+    theta = 1.0
+
+    @guppy(unitary=True)
+    @no_type_check
+    def circuit(qs: array[qubit, width]) -> None:
+        z_exp(qs, angle(theta))
+        x_exp(qs, angle(theta))
+
+    expected = pauli_exp_matrix(x_term, width, theta) @ pauli_exp_matrix(
+        z_term, width, theta
+    )
+    assert_unitary_modifiers(circuit, width, expected_unitary=expected)
 
 
 def test_pauli_exp_invalid_pauli() -> None:
-    """Test that pauli exponential raises error for invalid pauli strings.
-
-    The pauli exponential requires at least 1 non-identity Pauli operator. This
-    test checks that a ValueError is raised for the all-identity case.
-    """
-    pauli_string = zqp.String.from_str("I0 I1 I2", 3)
-
+    """Reject an all-identity Pauli string."""
+    pauli = zqp.String.from_str("I0 I1 I2", 3)
     with pytest.raises(
         ValueError,
         match="Pauli exponential requires at least 1 non-identity Pauli operators",
     ):
-        pauli_exp(pauli_string, 3, CXLadderLinear, rz)
+        pauli_exp(pauli, 3)
