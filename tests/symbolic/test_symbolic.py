@@ -3,6 +3,7 @@
 import gc
 import inspect
 import linecache
+import random
 import textwrap
 from contextlib import nullcontext
 from functools import partial
@@ -110,7 +111,7 @@ from guppyalgos.primitives.subroutines.swap.swapup import (
     swapup_linear_register,
 )
 from guppyalgos.primitives.utilities.gates import swap
-from tests.symbolic.specs import (
+from guppyalgos.testing.symbolic.specs import (
     add,
     add_carry,
     add_product,
@@ -120,7 +121,6 @@ from tests.symbolic.specs import (
     decode,
     equal,
     fanout,
-    fanout_mask,
     flip_prefix,
     full_add,
     full_add_inverse,
@@ -128,17 +128,12 @@ from tests.symbolic.specs import (
     half_add_inverse,
     inc,
     less,
-    lookup,
-    masked_fanout,
     mul_const,
     multi_controlled_x,
     multi_controlled_x_dirty,
     multiply_by_power,
     on_low_bits,
-    qrom_table,
     same,
-    select_swap,
-    selectswap_entries,
     sub,
     sub_carry,
     swap_if_both,
@@ -148,7 +143,8 @@ from tests.symbolic.specs import (
     with_control,
     xor_hamming_weight,
 )
-from tests.symbolic.verifier import compile_together, verify
+from guppyalgos.testing.symbolic.symint import SymInt
+from guppyalgos.testing.symbolic.verifier import _compile_together, verify
 
 SIZES = [*range(1, 11), 15, 20, 25, 30]
 ODD_SIZES = [*range(1, 12, 2), 15, 21, 25, 29]
@@ -350,6 +346,55 @@ def controlled_daggered_cx_ladder(n):
             _cx_ladder_apply_from_inds(q, comptime(log_cx_ladder_indices(n)))
 
     return f
+
+
+# the classical data of the components below, and their specs
+
+
+def fanout_mask(n):
+    """Select the positions of an n-qubit register not 0 mod 3, so none at n = 1."""
+    return [k % 3 != 0 for k in range(n)]
+
+
+def masked_fanout(c, q):
+    """Flip the qubits of ``q`` that ``fanout_mask`` selects if ``c`` is set."""
+    return c, SymInt(
+        x ^ c if m else x for x, m in zip(q, fanout_mask(len(q)), strict=True)
+    )
+
+
+def selectswap_entries(n, width):
+    """Return seeded ``width``-bit entries, leaving SelectSWAP's last row short."""
+    rows = min(n + 1, 2 ** (n - 1).bit_length())
+    rng = random.Random(n)
+    return [[rng.random() < 0.5 for _ in range(width)] for _ in range(n * rows - 1)]
+
+
+def select_swap(i, j, regs):
+    """Load row ``i`` of ``selectswap_entries`` by XOR, then swap register ``j`` up."""
+    regs = list(regs)
+    for e, entry in enumerate(selectswap_entries(len(regs), len(regs[0]))):
+        row, r = divmod(e, len(regs))
+        regs[r] = SymInt(
+            t ^ (i == row) if b else t for t, b in zip(regs[r], entry, strict=True)
+        )
+    return i, *swap_up(j, regs)
+
+
+def qrom_table(n):
+    """Return up to n + 1 distinct nonzero n-bit rows, deterministically seeded by n."""
+    rows = min(n + 1, 2 ** (n - 1).bit_length())
+    values = random.Random(n).sample(range(1, 2**n), rows)
+    return [[v >> k & 1 == 1 for k in range(n)] for v in values]
+
+
+def lookup(index, target):
+    """XOR row ``index`` of ``qrom_table`` into ``target`` if it exists."""
+    for i, row in enumerate(qrom_table(len(target))):
+        target = SymInt(
+            t ^ (index == i) if b else t for t, b in zip(target, row, strict=True)
+        )
+    return index, target
 
 
 # components that the library's factories build from classical data
@@ -853,7 +898,7 @@ def test_component(wrappers, spec, zero, ancillas, subtests):
     """Compile the sizes of a component together, then check each against its spec."""
     gc.disable()  # it would walk the module again and again while it is built
     try:
-        hugr = compile_together(wrappers.values())
+        hugr = _compile_together(wrappers.values())
     except Exception:
         hugr = None  # a size does not compile: each compiles alone, to tell which
     finally:
@@ -862,7 +907,7 @@ def test_component(wrappers, spec, zero, ancillas, subtests):
         count = ancillas(n) if callable(ancillas) else ancillas
         with subtests.test(n=n) if len(wrappers) > 1 else nullcontext():
             try:
-                verify(wrapper, spec, zero, hugr or compile_together([wrapper]), count)
+                verify(wrapper, spec, zero, hugr or _compile_together([wrapper]), count)
             except Exception as error:
                 raise error.with_traceback(None) from None
 

@@ -5,7 +5,11 @@ from hugr.std.collections.static_array import StaticArrayVal
 
 from guppyalgos.primitives.gate_decompositions.and_op import temp_and
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import _rtof4
-from tests.symbolic.symint import xor
+
+
+def xor(u, v):
+    """Return the XOR of two boolean functions, for which ``dd`` has no operator."""
+    return u.bdd.apply("xor", u, v)
 
 
 def and_compute(sim, a, b, t):
@@ -75,13 +79,6 @@ def hugr_name(definition):
     f = definition.wrapped.python_func
     return f"{f.__module__}.{f.__qualname__}"
 
-
-GADGETS = {  # a unitary class compiles to its methods, such as __call__ and daggered
-    hugr_name(temp_and): and_compute,
-    hugr_name(temp_and).replace("__call__", "daggered"): and_uncompute,
-    hugr_name(_rtof4): rtof4_compute,
-    hugr_name(_rtof4).replace("__call__", "daggered"): rtof4_uncompute,
-}
 
 COUNT = {  # how each op changes the number of qubits allocated and not freed
     "tket.quantum.QAlloc": 1,
@@ -161,6 +158,12 @@ class Sim:
         self.nodes = {}  # the nodes of each region in order, with their op and inputs
         self.pending = []  # (a & b, c) of each relative-phase CCCX not undone yet
         self.ancillas = self.peak = 0  # the qubits allocated now, and at most
+        self.gadgets = {
+            hugr_name(temp_and): and_compute,
+            hugr_name(temp_and).replace("__call__", "daggered"): and_uncompute,
+            hugr_name(_rtof4): rtof4_compute,
+            hugr_name(_rtof4).replace("__call__", "daggered"): rtof4_uncompute,
+        }
 
     def source(self, port):
         """Return the key of a port in ``env``, and its value if no node sets it."""
@@ -171,7 +174,7 @@ class Sim:
     def call(self, f, args):
         """Run a function, or its model if it is one of the gadgets."""
         name = self.hugr[f].op.f_name
-        model = GADGETS.get(name)
+        model = self.gadgets.get(name.removeprefix("__modified__").removesuffix("[]"))
         try:
             return model(self, *args) if model else self.run(f, args)
         except Exception as error:
