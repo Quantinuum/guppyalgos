@@ -137,7 +137,8 @@ jobs:
         shell: bash
         run: |
           uv venv "$RUNNER_TEMP/wheel-test"
-          uv pip install --python "$RUNNER_TEMP/wheel-test/bin/python" dist/*.whl
+          # Test released dependencies instead of inheriting the repo prerelease opt-in.
+          uv pip install --prerelease disallow --python "$RUNNER_TEMP/wheel-test/bin/python" dist/*.whl
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/wheel-test/bin/python" "$GITHUB_WORKSPACE/.github/scripts/smoke_test_package.py"
 
