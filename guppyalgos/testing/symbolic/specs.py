@@ -10,8 +10,13 @@ from typing import Any
 from guppyalgos.testing.symbolic.symint import SymBit, SymInt
 
 
-def if_else[T: (SymBit, SymInt)](c: SymBit, u: T, v: T) -> T:
-    """Return ``u`` where ``c`` holds and ``v`` elsewhere, for bits or registers."""
+def if_else[T: (SymBit, SymInt, list)](c: SymBit, u: T, v: T) -> T:
+    """Symbolic ``u if c else v`` for bits, registers, and lists of them.
+
+    Lists are selected pairwise, recursively preserving their structure.
+    """
+    if isinstance(u, list):
+        return [if_else(c, x, y) for x, y in zip(u, v, strict=True)]
     return u.mux(c, v) if isinstance(u, SymInt) else (c & u) | (~c & v)  # ty: ignore[unsupported-operator]
 
 
@@ -177,13 +182,15 @@ def swap_if_both[T: (SymBit, SymInt)](
 
 
 def swap_up(index: SymInt, state: list[SymInt]) -> tuple[SymInt, list[SymInt]]:
-    """Move the indexed item to the front, following SwapUp's swap schedule."""
+    """Select each reversible swap layer using list-aware if_else."""
     s = list(state)
     for bit in reversed(range(len(index))):
         stride = 2**bit
+        swapped = list(s)
         for lower in range(min(stride, len(s) - stride)):
             upper = lower + stride
-            s[lower], s[upper] = cswap(index[bit], s[lower], s[upper])
+            swapped[lower], swapped[upper] = s[upper], s[lower]
+        s = if_else(index[bit], swapped, s)
     for i, x in enumerate(state):  # what the swaps must do for an index in range
         s[0] = if_else(index == i, x, s[0])
     return index, s
