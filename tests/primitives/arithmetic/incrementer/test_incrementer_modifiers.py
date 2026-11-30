@@ -6,26 +6,16 @@ import numpy as np
 import pytest
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
-from guppylang.std.builtins import array, control, dagger
-from guppylang.std.debug import state_output
-from guppylang.std.quantum import cx, discard_array, h, qubit, t
-from selene_sim import QuantumReplay, Quest
+from guppylang.std.builtins import array
+from guppylang.std.quantum import qubit
 
 from guppyalgos.primitives.arithmetic.incrementer.incrementer_cca import (
     cca_incrementer,
-    required_clean_ancillas,
 )
 from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer import (
     linear_depth_incrementer,
 )
-from guppyalgos.testing import (
-    Endianness,
-    _statevector_with_zeroed_ancilla,
-    assert_allclose_ignorephase,
-    assert_unitary_modifiers,
-)
-from guppyalgos.utils import qarray
-from guppyalgos.utils.guppy.array import join_arrays
+from guppyalgos.testing import Endianness, assert_unitary_modifiers
 
 
 @pytest.mark.parametrize("num_bits", [1, 2, 3])
