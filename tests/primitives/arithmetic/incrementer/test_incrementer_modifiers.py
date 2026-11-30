@@ -18,6 +18,7 @@ from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer impor
 from guppyalgos.testing import Endianness, assert_unitary_modifiers
 
 
+@pytest.mark.symbolic_alternative
 @pytest.mark.parametrize("num_bits", [1, 2, 3])
 @pytest.mark.parametrize("operation", [linear_depth_incrementer, cca_incrementer])
 def test_incrementer_modifiers(
