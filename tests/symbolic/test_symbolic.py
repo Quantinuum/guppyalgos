@@ -110,7 +110,6 @@ from tests.symbolic.specs import (
     add_product,
     cnx_ladder,
     cx_ladder,
-    dec,
     decode,
     equal,
     fanout,
@@ -236,87 +235,11 @@ def partial_comparator[n: nat](
     discard(ancilla)
 
 
-@guppy
-@no_type_check
-def linear_depth_decrementer[n: nat](q: array[qubit, n]) -> None:
-    """Decrement all bits with the unitary incrementer's adjoint."""
-    with dagger:
-        linear_depth_incrementer(q)
-
-
-@guppy
-@no_type_check
-def cca_decrementer[n: nat](q: array[qubit, n]) -> None:
-    """Decrement with the CCA incrementer's adjoint."""
-    with dagger:
-        cca_incrementer(q)
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_incrementer[n: nat](c: qubit, q: array[qubit, n]) -> None:
-    """Increment all bits when the control is set."""
-    with control(c):
-        linear_depth_incrementer(q)
-
-
-@guppy
-@no_type_check
-def cntrl_cca_incrementer[n: nat](c: qubit, q: array[qubit, n]) -> None:
-    """Apply the CCA incrementer when the control is set."""
-    with control(c):
-        cca_incrementer(q)
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_decrementer[n: nat](c: qubit, q: array[qubit, n]) -> None:
-    """Decrement all bits when the control is set."""
-    with control(c), dagger:
-        linear_depth_incrementer(q)
-
-
-@guppy
-@no_type_check
-def cntrl_cca_decrementer[n: nat](c: qubit, q: array[qubit, n]) -> None:
-    """Apply the CCA incrementer's adjoint when the control is set."""
-    with control(c), dagger:
-        cca_incrementer(q)
-
-
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def linear_depth_incrementer_bounded[n: nat](q: array[qubit, n]) -> None:
     """Increment with the register size as the value bound."""
     linear_depth_incrementer(q, n)
-
-
-@guppy
-@no_type_check
-def linear_depth_decrementer_bounded[n: nat](q: array[qubit, n]) -> None:
-    """Decrement with the register size as the value bound."""
-    with dagger:
-        linear_depth_incrementer(q, n)
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_incrementer_bounded[n: nat](
-    c: qubit, q: array[qubit, n]
-) -> None:
-    """Increment with the register size as the value bound when controlled."""
-    with control(c):
-        linear_depth_incrementer(q, n)
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_decrementer_bounded[n: nat](
-    c: qubit, q: array[qubit, n]
-) -> None:
-    """Decrement with the register size as the value bound when controlled."""
-    with control(c), dagger:
-        linear_depth_incrementer(q, n)
 
 
 @guppy
@@ -644,74 +567,17 @@ CASES: list[tuple] = [
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
-    (linear_depth_incrementer, "n", inc, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_incrementer, "n", inc, SIZES, (), required_clean_ancillas),
-    (linear_depth_decrementer, "n", dec, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_decrementer, "n", dec, SIZES, (), required_clean_ancillas),
     (
-        cntrl_linear_depth_incrementer,
-        "qn",
-        with_control(inc),
-        SIZES,
-        (),
-        lambda n: n - 1,
-    ),
-    (
-        cntrl_cca_incrementer,
-        "qn",
-        with_control(inc),
-        SIZES,
-        (),
-        lambda n: required_clean_ancillas(n + 1) if n > 2 else 0,
-    ),
-    (
-        cntrl_linear_depth_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: n - 1,
-    ),
-    (
-        cntrl_cca_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: required_clean_ancillas(n + 1) if n > 2 else 0,
-    ),
-    (
-        linear_depth_incrementer_bounded,
+        linear_depth_incrementer,
         "n",
-        on_low_bits(inc),
+        inc,
         SIZES,
         (),
-        None,
+        lambda n: max(n - 2, 0),
+        True,
     ),
-    (
-        linear_depth_decrementer_bounded,
-        "n",
-        on_low_bits(dec),
-        SIZES,
-        (),
-        None,
-    ),
-    (
-        cntrl_linear_depth_incrementer_bounded,
-        "qn",
-        on_low_bits(with_control(inc)),
-        SIZES,
-        (),
-        None,
-    ),
-    (
-        cntrl_linear_depth_decrementer_bounded,
-        "qn",
-        on_low_bits(with_control(dec)),
-        SIZES,
-        (),
-        None,
-    ),
+    (cca_incrementer, "n", inc, SIZES, (), required_clean_ancillas, True),
+    (linear_depth_incrementer_bounded, "n", on_low_bits(inc), SIZES, (), None, True),
     (cnx, "nq", multi_controlled_x, SIZES, (), lambda n: (n - 1) // 2),
     (cnx_single_ancilla, "nq", multi_controlled_x, SIZES, (), lambda n: int(n >= 3)),
     (cnx_toffoli_ladder, "nq", multi_controlled_x, SIZES, (), lambda n: max(n - 2, 0)),
