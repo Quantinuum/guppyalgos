@@ -11,8 +11,8 @@ Add a row to `CASES` in `test_symbolic.py`: `(component, shapes, spec, sizes, ze
 - `spec`: a Python function in `guppyalgos/testing/symbolic/specs.py`, or in `test_symbolic.py` if it depends on test data, that takes the value of each argument before the circuit, and returns their values after it, as a tuple. A qubit array comes as a `SymInt`, an integer that can be added, subtracted, compared and sliced (least significant bit first), and a qubit as a `SymBit`. For example, an adder that adds `a` into `b` modulo 2^n uses `add`, and its controlled version uses `with_control(add)`.
 - `sizes`: the values of `n` to check. For example, most tests use the constant `SIZES`, or `SMALL_SIZES` when the test is slow. Leave out the sizes the function doesn't support, as `SIZES[1:]` does for n = 1.
 - `zero`: the arguments that start in |0> instead of holding any input, such as a clean carry. They are named `a`, `b`, `c` and `d` by position.
-- `ancillas`: the most qubits the function holds at once besides its arguments, as a number or a function of `n`. Use `None` to skip this check.
-- `modifiers`: optional, `False` by default. Use `True` to also check the component under `control` and `dagger`, at its smallest, middle and largest sizes and without the ancilla count.
+- `ancillas`: the most qubits the function may hold at once besides its arguments, as a number or a function of `n`. Use `None` to skip this check.
+- `modifiers`: optional, `False` by default. Use `True` to also check the component under `dagger` and under `control` with one control qubit, at its smallest, middle and largest sizes and without the ancilla count. Use a number `k` instead to check it under 1 to `k` control qubits.
 
 A function with these argument shapes and no return value goes directly into a row. Other functions need a wrapper in `test_symbolic.py`, for example for:
 

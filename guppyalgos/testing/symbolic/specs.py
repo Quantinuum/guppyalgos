@@ -16,10 +16,11 @@ def if_else[T: (SymBit, SymInt)](c: SymBit, u: T, v: T) -> T:
 
 
 def with_control(spec: Callable[..., tuple]) -> Callable[..., tuple]:
-    """Return a spec that applies ``spec`` only when its leading control is set."""
+    """Return a spec that applies ``spec`` only when all its controls are set."""
 
-    def controlled(c: SymBit, *regs: Any, **kwargs: Any) -> tuple:
-        return c, *map(partial(if_else, c), spec(*regs, **kwargs), regs)
+    def controlled(c: SymBit | SymInt, *regs: Any, **kwargs: Any) -> tuple:
+        on = reduce(and_, c) if isinstance(c, SymInt) else c
+        return c, *map(partial(if_else, on), spec(*regs, **kwargs), regs)
 
     return controlled
 
