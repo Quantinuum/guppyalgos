@@ -31,21 +31,9 @@ def half_add(a, b, c):
     return a, xor(a, b), xor(c, a & b)
 
 
-def half_add_inverse(a, s, c):
-    """Undo ``half_add``, where ``s`` holds the sum."""
-    b = xor(a, s)
-    return a, b, xor(c, a & b)
-
-
 def full_add(c, a, b, d):
     """Add the bits ``c`` and ``a`` into ``b``, with the carry in ``d``."""
     return c, a, xor(xor(c, a), b), xor(d, majority(c, a, b))
-
-
-def full_add_inverse(c, a, s, d):
-    """Undo ``full_add``, where ``s`` holds the sum."""
-    b = xor(xor(c, a), s)
-    return c, a, b, xor(d, majority(c, a, b))
 
 
 def add(a, b):
