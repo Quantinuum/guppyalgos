@@ -177,22 +177,6 @@ def unitary_flags_to_kwargs(flags: UnitaryFlags) -> dict[str, bool]:
 # wrappers of library functions that wrap() cannot call as they are
 
 
-@guppy
-@no_type_check
-def daggered_half_adder(a: qubit, b: qubit, c_out: qubit) -> None:
-    """Apply the dagger of the half adder."""
-    with dagger:
-        half_adder(a, b, c_out)
-
-
-@guppy
-@no_type_check
-def daggered_full_adder(c_in: qubit, a: qubit, b: qubit, c_out: qubit) -> None:
-    """Apply the dagger of the full adder."""
-    with dagger:
-        full_adder(c_in, a, b, c_out)
-
-
 def adder_then_dagger(adder, dagger):
     """Return ``adder`` then ``dagger``, on a carry qubit that must come back clean."""
 
@@ -416,10 +400,9 @@ def guarded_accumulator_ancillas(n):
 
 # (component, shapes, spec, sizes, zero, ancillas, modifiers), as README.md explains
 CASES: list[tuple] = [
-    (half_adder, "qqq", half_add, [1], (), 0),
-    (daggered_half_adder, "qqq", half_add_inverse, [1], (), 0),
-    (full_adder, "qqqq", full_add, [1], (), 0),
-    (daggered_full_adder, "qqqq", full_add_inverse, [1], (), 0),
+    # ctoffoli not symbolically verifiable at present
+    (half_adder, "qqq", half_add, [1], (), 0, UnitaryFlags.Dagger),
+    (full_adder, "qqqq", full_add, [1], (), 0, UnitaryFlags.Dagger),
     (adder_ripple_cuccaro_mod, "nn", add, SIZES, (), 1),
     (adder_ripple_gidney_mod, "nn", add, SIZES, (), lambda n: n - 1),
     (adder_ripple_cuccaro_carry_out, "nnq", add_carry, SIZES, ("c",), 1),
