@@ -17,11 +17,11 @@ Add a row to `CASES` in `test_symbolic.py`: `(component, shapes, spec, sizes, ze
 - `sizes`: the values of `n` to check. For example, most tests use the constant `SIZES`, or `SMALL_SIZES` when the test is slow. Leave out the sizes the function doesn't support, as `SIZES[1:]` does for n = 1.
 - `zero`: the arguments that start in |0> instead of holding any input, such as a clean carry. They are named `a`, `b`, `c` and `d` by position.
 - `ancillas`: the most qubits the function holds at once besides its arguments, as a number or a function of `n`. Use `None` to skip this check.
-- `modifiers`: optional, `False` by default. Use `True` to also check the component under `control` and `dagger`, at its smallest, middle and largest sizes and without the ancilla count.
+- `modifiers`: optional, `UnitaryFlags.NoFlags` by default. Use a `UnitaryFlags` value to also check the component under the modifiers it declares, at its smallest, middle and largest sizes and without the ancilla count: `Control` checks it under `control`, `Dagger` under `dagger`, and `Unitary` under both and their combination.
 
 A function with these argument shapes and no return value goes directly into a row. Other functions need a wrapper in `test_symbolic.py`, for example for:
 
 - classical arguments, such as the constant `k` in `multiplier_in_place_by(k)`;
-- a method of a struct, such as `method(ToffoliLadderLinear, "descending")`;
+- a method of a struct, such as `method(ToffoliLadderLinear, "descending", UnitaryFlags.Unitary)`;
 - two functions checked together, such as an adder then its dagger in `adder_then_dagger`;
 - a circuit that a library factory builds from classical data, such as `hamming_weight`.
