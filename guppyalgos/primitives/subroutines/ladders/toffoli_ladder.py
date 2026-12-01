@@ -190,7 +190,7 @@ class ToffoliLadderLog:
 # see https://github.com/Quantinuum/guppylang/issues/1701.
 @guppy(unitary=True)
 @no_type_check
-def log_ladder_ascending_dagger[n: nat](qs: array[qubit, n]) -> None:
+def toffoli_ladder_log_ascending_dagger[n: nat](qs: array[qubit, n]) -> None:
     """Apply the daggered ascending log depth Toffoli ladder."""
     with dagger:
         ToffoliLadderLog().ascending(qs)
@@ -198,7 +198,7 @@ def log_ladder_ascending_dagger[n: nat](qs: array[qubit, n]) -> None:
 
 @guppy(unitary=True)
 @no_type_check
-def log_ladder_ascending_dagger_with_cca[n: nat, n_a: nat](
+def toffoli_ladder_log_ascending_dagger_with_cca[n: nat, n_a: nat](
     qs: array[qubit, n], anc: array[qubit, n_a]
 ) -> None:
     """Apply the daggered ascending log depth Toffoli ladder on the given ancillae."""
