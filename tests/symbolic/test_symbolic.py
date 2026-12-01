@@ -1,12 +1,11 @@
 """Verify the classical reversible circuits of guppyalgos against their specs."""
 
-from enum import Flag, auto
-
 import gc
 import inspect
 import linecache
 import textwrap
 from contextlib import nullcontext
+from enum import Flag, auto
 from functools import partial
 from typing import no_type_check
 
@@ -621,9 +620,33 @@ CASES: list[tuple] = [
         (),
         None,
     ),
-    (cnx, "nq", multi_controlled_x, SIZES, (), lambda n: (n - 1) // 2),
-    (cnx_single_ancilla, "nq", multi_controlled_x, SIZES, (), lambda n: int(n >= 3)),
-    (cnx_toffoli_ladder, "nq", multi_controlled_x, SIZES, (), lambda n: max(n - 2, 0)),
+    (
+        cnx,
+        "nq",
+        multi_controlled_x,
+        SIZES,
+        (),
+        lambda n: (n - 1) // 2,
+        UnitaryFlags.Unitary,
+    ),
+    (
+        cnx_single_ancilla,
+        "nq",
+        multi_controlled_x,
+        SIZES,
+        (),
+        lambda n: int(n >= 3),
+        UnitaryFlags.Unitary,
+    ),
+    (
+        cnx_toffoli_ladder,
+        "nq",
+        multi_controlled_x,
+        SIZES,
+        (),
+        lambda n: max(n - 2, 0),
+        UnitaryFlags.Unitary,
+    ),
     (
         cnx_cca_logdepth,
         "nq",
@@ -631,11 +654,12 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: 0 if n < 3 else 1 if n < 6 else 2,
+        UnitaryFlags.Unitary,
     ),
     (cnx_cca_logdepth_dirty, "nqqq", multi_controlled_x_dirty, SIZES, (), 0),
     (equality, "nnq", equal, SIZES, (), lambda n: int(n >= 3)),
     (fanout_basic, "qn", fanout, SIZES, (), 0, UnitaryFlags.Unitary),
-    (fanout_log, "qn", fanout, SIZES, (), 0),
+    (fanout_log, "qn", fanout, SIZES, (), 0, UnitaryFlags.Unitary),
     (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
     (ccx_v_chain_logdepth, "nnq", toffoli_v_chain, SIZES, (), 0),
