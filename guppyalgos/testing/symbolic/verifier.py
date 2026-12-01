@@ -1,10 +1,14 @@
 """A formal verifier for reversible circuits in guppy, by symbolic execution on BDDs."""
 
-import inspect
-from collections.abc import Callable
+from __future__ import annotations
 
+import inspect
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any
+
+from guppylang.defs import GuppyFunctionDefinition
 from guppylang_internals.engine import ENGINE
-from hugr import tys
+from hugr import Hugr, tys
 from hugr.metadata import HugrUsedExtensions
 from tket.passes import ModifierResolverPass
 
@@ -13,7 +17,7 @@ from guppyalgos.testing.symbolic._sim import Sim, hugr_name
 from guppyalgos.testing.symbolic.symint import SymBit, SymInt
 
 
-def _compile_together(fns):
+def _compile_together(fns: Iterable[GuppyFunctionDefinition]) -> Hugr:
     """Compile guppy functions into one HUGR module, faster than one by one."""
     hugr = ENGINE.compile([fn.id for fn in fns]).package.modules[0]
     extensions = hugr[hugr.module_root].metadata[HugrUsedExtensions]
@@ -22,12 +26,14 @@ def _compile_together(fns):
     return hugr
 
 
-def _size(ty):
+def _size(ty: Any) -> int:
     """Return the number of qubits in an argument of type ``ty``."""
     return 1 if ty == tys.Qubit else ty.args[0].n * _size(ty.args[1].ty)
 
 
-def _argument(ty, qubits, register=list):
+def _argument(
+    ty: Any, qubits: Iterator[Any], register: Callable[[list], Any] = list
+) -> Any:
     """Put qubits, in order, into ``ty``, using ``register`` for arrays of qubits."""
     if ty == tys.Qubit:
         return next(qubits)
@@ -36,16 +42,16 @@ def _argument(ty, qubits, register=list):
     return register(items) if elem == tys.Qubit else items
 
 
-def _bits(x):
+def _bits(x: Any) -> list[Any]:
     """Return the boolean function of each qubit of an argument, in order."""
     return [y for z in x for y in _bits(z)] if isinstance(x, list | SymInt) else [x]
 
 
 def verify(
-    fn,
+    fn: GuppyFunctionDefinition,
     spec: Callable[..., tuple],
     zero: tuple[str, ...] = (),
-    hugr=None,
+    hugr: Hugr | None = None,
     ancillas: int | None = None,
 ) -> None:
     """Check a guppy function against a specification on every input.
@@ -85,11 +91,11 @@ def verify(
     found = [n for n in nodes if getattr(hugr[n].op, "f_name", None) == f_name]
     assert len(found) == 1, "fn must be a plain @guppy function, so wrap it in one"
     (node,) = found
-    signature = inspect.signature(fn.wrapped.python_func)
+    signature = inspect.signature(fn.wrapped.python_func)  # ty: ignore[unresolved-attribute]
     names = list(signature.parameters)
     assert signature.return_annotation in (None, "None"), "fn must return nothing"
     assert set(zero) <= set(names), f"no argument is named {set(zero) - set(names)}"
-    types = hugr[node].op.inputs
+    types = hugr[node].op.inputs  # ty: ignore[unresolved-attribute]
 
     # create the BDD variables, interleaving the bits of the arguments
     bdd = BDD()
