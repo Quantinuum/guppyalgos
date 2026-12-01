@@ -1,6 +1,6 @@
 """Verify the classical reversible circuits of guppyalgos against their specs."""
 
-from enum import Enum, auto
+from enum import Flag, auto
 
 import gc
 import inspect
@@ -121,9 +121,7 @@ from tests.symbolic.specs import (
     fanout_mask,
     flip_prefix,
     full_add,
-    full_add_inverse,
     half_add,
-    half_add_inverse,
     inc,
     less,
     lookup,
@@ -153,7 +151,7 @@ ODD_SIZES = [*range(1, 12, 2), 15, 21, 25, 29]
 SMALL_SIZES = range(1, 11)
 
 
-class UnitaryFlags(Enum):
+class UnitaryFlags(Flag):
     """Specifier for unitary flags of a function."""
 
     NoFlags = 0
@@ -163,17 +161,17 @@ class UnitaryFlags(Enum):
     Unitary = Control | Dagger
 
 
-def unitary_flags_to_kwargs(flag: UnitaryFlags):
-    """Convert UnitaryFlags into kwargs to pass into `guppy` decorator."""
-    match flag:
-        case UnitaryFlags.NoFlags:
-            return {}
+def unitary_flags_to_kwargs(flags: UnitaryFlags) -> dict[str, bool]:
+    """Convert UnitaryFlags into kwargs to pass into the ``guppy`` decorator."""
+    match flags:
         case UnitaryFlags.Control:
-            return {"control": True}
+            return {"controllable": True}
         case UnitaryFlags.Dagger:
-            return {"daggerable", True}
+            return {"daggerable": True}
         case UnitaryFlags.Unitary:
             return {"unitary": True}
+        case _:
+            return {}
 
 
 # wrappers of library functions that wrap() cannot call as they are
@@ -653,7 +651,7 @@ CASES: list[tuple] = [
     ),
     (cnx_cca_logdepth_dirty, "nqqq", multi_controlled_x_dirty, SIZES, (), 0),
     (equality, "nnq", equal, SIZES, (), lambda n: int(n >= 3)),
-    (fanout_basic, "qn", fanout, SIZES, (), 0, True),
+    (fanout_basic, "qn", fanout, SIZES, (), 0, UnitaryFlags.Unitary),
     (fanout_log, "qn", fanout, SIZES, (), 0),
     (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
@@ -675,8 +673,8 @@ CASES: list[tuple] = [
         (),
         None,
     ),
-    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, True),
-    (ccswap_registers, "qqnn", swap_if_both, SIZES[1:], (), 1, True),
+    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, UnitaryFlags.Unitary),
+    (ccswap_registers, "qqnn", swap_if_both, SIZES[1:], (), 1, UnitaryFlags.Unitary),
 ]
 CASES += [  # the unary iterations, with each pair of AND ops
     case
@@ -736,7 +734,7 @@ CASES += [
         sizes,
         (),
         ancillas,
-        True,
+        UnitaryFlags.Unitary,
     )
     for struct, spec, sizes, ancillas in LADDERS
     for variant, options in VARIANTS.items()
@@ -747,15 +745,15 @@ CASES += [
 
 
 BODIES = {  # what the wrapper runs in each mode
-    None: "f({args})",
-    "controlled": """\
+    UnitaryFlags.NoFlags: "f({args})",
+    UnitaryFlags.Control: """\
 with control(ctrl):
     f({args})""",
-    "daggered": """\
+    UnitaryFlags.Dagger: """\
 f({args})
 with dagger:
     f({args})""",
-    "ctrl_daggered": """\
+    UnitaryFlags.Unitary: """\
 with control(ctrl):
     f({args})
     with dagger:
@@ -763,7 +761,7 @@ with control(ctrl):
 }
 
 
-def wrap(f, n, shape, mode=None):
+def wrap(f, n, shape, mode=UnitaryFlags.NoFlags):
     """Wrap ``f`` at size ``n`` in a function that runs ``BODIES[mode]``."""
     shapes = {
         "q": "qubit",
@@ -796,18 +794,20 @@ def cases():
             n: wrap(component(n) if factory else component, n, shape) for n in sizes
         }
         yield pytest.param(wrappers, spec, zero, ancillas, id=name)
-        if any(modifiers):
-            specs = {
-                "controlled": with_control(spec),
-                "daggered": same,
-                "ctrl_daggered": same,
+        flags = modifiers[0] if modifiers else UnitaryFlags.NoFlags
+        specs = {
+            UnitaryFlags.Control: ("controlled", with_control(spec)),
+            UnitaryFlags.Dagger: ("daggered", same),
+            UnitaryFlags.Unitary: ("ctrl_daggered", same),
+        }
+        for mode, (suffix, mode_spec) in specs.items():
+            if mode not in flags:
+                continue
+            wrappers = {
+                n: wrap(component(n) if factory else component, n, shape, mode)
+                for n in sorted({sizes[0], sizes[len(sizes) // 2], sizes[-1]})
             }
-            for mode, mode_spec in specs.items():
-                wrappers = {
-                    n: wrap(component(n) if factory else component, n, shape, mode)
-                    for n in sorted({sizes[0], sizes[len(sizes) // 2], sizes[-1]})
-                }
-                yield pytest.param(wrappers, mode_spec, zero, None, id=f"{name}-{mode}")
+            yield pytest.param(wrappers, mode_spec, zero, None, id=f"{name}-{suffix}")
 
 
 @pytest.mark.parametrize(("wrappers", "spec", "zero", "ancillas"), list(cases()))
