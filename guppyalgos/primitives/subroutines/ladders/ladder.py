@@ -21,12 +21,14 @@ class Ladder:
     """
 
     # TODO these could be staticmethods
-    @guppy.require(unitary=True)
+    # TODO add unitary bounds when supported
+    # https://github.com/Quantinuum/guppylang/pull/2633
+    @guppy.require
     def ascending[n: nat](self, qs: array[qubit, n]) -> None:
         """Apply ladder ascending in qubit index."""
         ...
 
-    @guppy.require(unitary=True)
+    @guppy.require
     def descending[n: nat](self, qs: array[qubit, n]) -> None:
         """Apply ladder descending in qubit index."""
         ...
