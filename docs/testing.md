@@ -253,13 +253,16 @@ verify(add_8, add_mod, ancillas=1)
   keeps the carry as an extra bit.
 - Combine bits with `&`, `|`, `^` and `~`, and choose between values with
   `specs.if_else`. Python's `and`, `or`, `not` and `if` raise a `TypeError`.
-- The circuit can use X, CX and Toffoli gates, and the AND and relative-phase
-  CCCX gadgets of guppyalgos. It must bring every qubit it allocates back to
-  $|0\rangle$ before discarding it. `verify` raises an `AssertionError` if it
-  doesn't, or if an output is wrong, giving an input where it is.
-- `ancillas=1` also checks the most qubits that the circuit holds at once besides
-  its arguments. Pass the names of the arguments that start in $|0\rangle$, such
-  as a clean carry, as `zero`.
+- The circuit can use X, CX, Toffoli, Z, CZ and CCZ gates, and the AND and
+  relative-phase CCCX gadgets of guppyalgos. It must bring every qubit it
+  allocates back to $|0\rangle$ before discarding it. `verify` raises an
+  `AssertionError` if it doesn't, or if an output is wrong, giving an input
+  where it is.
+- The circuit can also measure a qubit after an H gate, and branch on the
+  outcome with `if`.
+- `ancillas=1` also checks that the circuit holds at most one qubit at once
+  besides its arguments. Pass the names of the arguments that start in
+  $|0\rangle$, such as a clean carry, as `zero`.
 - `verify` needs a plain function with qubit arguments of concrete sizes, so
   wrap any other function, such as a generic or comptime one, as `add_8` does.
 - `guppyalgos.testing.symbolic.specs` has helpers, such as `with_control` for
@@ -277,3 +280,5 @@ verify(add_8, add_mod, ancillas=1)
 See the {doc}`statevector testing notebook
 <examples/core_concepts/statevector_testing>` for more examples, including
 multiple projected registers, internal work qubits, and rotation retries.
+See the {doc}`symbolic verification notebook
+<examples/core_concepts/symbolic_verification>` for more examples of `verify`.

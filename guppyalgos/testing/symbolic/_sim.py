@@ -2,22 +2,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from functools import reduce
+from operator import and_, or_
 from typing import TYPE_CHECKING, Any
 
+import networkx as nx
 from guppylang.defs import GuppyFunctionDefinition
 from hugr import Hugr, Node, ops, val
-from hugr.hugr.node_port import OutPort
 from hugr.std.collections.static_array import StaticArrayVal
 
 from guppyalgos.primitives.gate_decompositions.and_op import temp_and
+from guppyalgos.primitives.gate_decompositions.cnx.ccu import ccz
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import _rtof4
 
 if TYPE_CHECKING:
     from dd.autoref import BDD, Function
 
-# what a wire holds: a BDD, an int, a (tag, fields) sum, a list, a function node or None
+# what a wire holds: a BDD or an XBasis for a qubit, an int, a (tag, fields) sum,
+# a list, a function node or None
 Value = Any
+
+PreparedRegion = tuple[
+    list[tuple[Node, Any, str, list[tuple[int, int]]]], dict[int, list[Value]]
+]
 
 
 def xor(u: Function, v: Function) -> Function:
@@ -30,13 +38,6 @@ def and_compute(sim: Sim, a: Function, b: Function, t: Function) -> list[Functio
     if t != t.bdd.false:
         raise AssertionError("the AND gadget needs its target in |0>")
     return [a, b, a & b]
-
-
-def and_uncompute(sim: Sim, a: Function, b: Function, t: Function) -> list[Function]:
-    """Measure out and reset the target of the AND gadget, which must hold the AND."""
-    if t != a & b:
-        raise AssertionError("the AND gadget is uncomputed on a wrong target")
-    return [a, b, t.bdd.false]
 
 
 def rtof4_compute(
@@ -61,24 +62,26 @@ def rtof4_uncompute(
     return [a, b, c, t.bdd.false]
 
 
-def discard(q: Function) -> None:
+class XBasis:
+    """A qubit after an H gate, which holds H|v> for a boolean function ``v``."""
+
+    def __init__(self, v: Function) -> None:
+        """Keep the boolean function ``v`` that the qubit held before the h."""
+        self.v = v
+
+
+def refuse_h(qubits: Iterable[Value], receiver: str) -> None:
+    """Raise an error if a qubit is in the X basis, which ``receiver`` can't take."""
+    if any(isinstance(q, XBasis) for q in qubits):
+        raise NotImplementedError(
+            f"{receiver} gets a qubit that an H gate left in the X basis"
+        )
+
+
+def discard(q: Function | XBasis) -> None:
     """Discard a qubit, which must be back in |0>."""
-    if q != q.bdd.false:
+    if isinstance(q, XBasis) or q != q.bdd.false:
         raise AssertionError("a qubit is discarded while not in |0>")
-
-
-def reset(q: Function) -> list[Function]:
-    """Reset a qubit to |0>, which may hold |1> but must not depend on the inputs."""
-    if q.bdd.support(q):
-        raise AssertionError("a qubit is reset while it depends on the inputs")
-    return [q.bdd.false]
-
-
-def measure(q: Function) -> list[Value]:
-    """Measure a qubit, which must hold a fixed value."""
-    if q not in (q.bdd.true, q.bdd.false):
-        raise AssertionError("a qubit is measured while its value is not fixed")
-    return [boolean(q == q.bdd.true)]
 
 
 def boolean(b: bool) -> tuple[int, list[Value]]:
@@ -89,6 +92,23 @@ def boolean(b: bool) -> tuple[int, list[Value]]:
 def put(arr: list[Value], i: int, x: Value) -> list[Value]:
     """Return a copy of ``arr`` with ``x`` at index ``i``."""
     return [*arr[:i], x, *arr[i + 1 :]]
+
+
+def flat(args: Iterable[Value]) -> list[Value]:
+    """Return the qubits in ``args``, a list of qubits and qubit arrays, in order."""
+    return [q for arg in args for q in (flat(arg) if isinstance(arg, list) else [arg])]
+
+
+def merge(m: Function, one: Any, zero: Any) -> Any:
+    """Combine the results of the two branches of an ``if`` on the outcome ``m``."""
+    same_type = type(one) is type(zero)
+    if same_type and isinstance(one, type(m)):  # qubits, outcomes and the sign
+        return m.bdd.ite(m, one, zero)
+    if same_type and isinstance(one, list | tuple) and len(one) == len(zero):
+        return type(one)(merge(m, a, b) for a, b in zip(one, zero, strict=True))
+    if not same_type or one != zero:
+        raise NotImplementedError("a measurement outcome changes a classical value")
+    return one
 
 
 def hugr_name(definition: GuppyFunctionDefinition) -> str:
@@ -103,13 +123,17 @@ COUNT = {  # how each op changes the number of qubits allocated and not freed
     "tket.quantum.MeasureFree": -1,
 }
 
+LOGIC: dict[str, Callable[..., Function]] = {
+    "logic.Not": lambda u: ~u,
+    "logic.And": and_,
+    "logic.Or": or_,
+    "logic.Xor": xor,
+    "logic.Eq": lambda u, v: ~xor(u, v),
+}
+
 OPS: dict[str, Callable[..., list[Value] | None]] = {
-    "tket.quantum.X": lambda q: [~q],
-    "tket.quantum.CX": lambda c, t: [c, xor(t, c)],
-    "tket.quantum.Toffoli": lambda a, b, t: [a, b, xor(t, a & b)],
+    "tket.quantum.H": lambda q: [q.v if isinstance(q, XBasis) else XBasis(q)],
     "tket.quantum.QFree": discard,
-    "tket.quantum.Reset": reset,
-    "tket.quantum.MeasureFree": measure,
     "tket.measurement.Read": lambda b: [b],
     "tket.guppy.drop": lambda x: None,
     "arithmetic.int.iadd": lambda a, b: [a + b],
@@ -173,46 +197,141 @@ class Sim:
     def __init__(self, hugr: Hugr, bdd: BDD) -> None:
         """Prepare the walk of ``hugr`` on boolean functions of ``bdd``."""
         self.hugr, self.bdd = hugr, bdd
-        # the nodes of each region in order, with their op and inputs
-        self.nodes: dict[Node, list[tuple[Node, Any, list[Any]]]] = {}
+        # the nodes of each region in order, and the values they read
+        self.nodes: dict[Node, PreparedRegion] = {}
+        # the blocks of a CFG that each block goes to, by tag
+        self.after: dict[Node, list[Node]] = {}
         # (a & b, c) of each relative-phase CCCX not undone yet
         self.pending: list[tuple[Function, Function]] = []
         self.ancillas = self.peak = 0  # the qubits allocated now, and at most
+        self.sign = bdd.false  # the inputs and outcomes where the sign is now -1
+        # the BDD variables of the measurement outcomes
+        self.outcomes: set[str] = set()
         self.gadgets = {
             hugr_name(temp_and): and_compute,
-            hugr_name(temp_and).replace("__call__", "daggered"): and_uncompute,
             hugr_name(_rtof4): rtof4_compute,
             hugr_name(_rtof4).replace("__call__", "daggered"): rtof4_uncompute,
         }
+        self.ccz = hugr_name(ccz)
 
-    def source(self, port: OutPort) -> tuple[tuple[int, int], Value]:
-        """Return the key of a port in ``env``, and its value if no node sets it."""
-        op = self.hugr[port.node].op
-        outside = const(op.val) if isinstance(op, ops.Const) else port.node
-        return (port.node.idx, port.offset), outside
+    def flip(self, *qubits: Function | XBasis) -> list[Function | XBasis]:
+        """Flip the last qubit where all the others are 1, as X, CX and Toffoli do."""
+        *controls, target = qubits
+        refuse_h(controls, "a control")
+        on = reduce(and_, controls, self.bdd.true)
+        if isinstance(target, XBasis):
+            self.sign = xor(self.sign, on & target.v)
+            return list(qubits)
+        return [*controls, xor(target, on)]
+
+    def phase(self, *qubits: Value) -> list[Value]:
+        """Flip the sign where all the qubits are 1, as Z, CZ and CCZ do."""
+        refuse_h(qubits, "a Z or CZ")
+        self.sign = xor(self.sign, reduce(and_, flat(qubits)))
+        return list(qubits)
+
+    def reset(self, q: Function | XBasis) -> list[Function]:
+        """Reset a qubit to |0>, which may hold |1> or outcomes but not the inputs."""
+        refuse_h([q], "a reset")
+        if self.bdd.support(q) - self.outcomes:
+            raise AssertionError("a qubit is reset while it depends on the inputs")
+        return [self.bdd.false]
+
+    def measure(self, q: Function | XBasis) -> list[Value]:
+        """Measure a qubit, in the X basis after an H, else holding a fixed value."""
+        if not isinstance(q, XBasis):
+            if q not in (self.bdd.false, self.bdd.true):
+                raise AssertionError("a qubit is measured while its value is not fixed")
+            return [boolean(q == self.bdd.true)]
+        name = f"m{len(self.outcomes)}"
+        self.bdd.declare(name)
+        self.outcomes.add(name)
+        m = self.bdd.var(name)
+        if self.sign.dag_size > 1000:
+            self.bdd.reorder()
+        self.sign = xor(self.sign, m & q.v)
+        return [(m, [])]
+
+    def logic(
+        self, name: str, *bools: tuple[int | Function, list[Value]]
+    ) -> list[tuple[int | Function, list[Value]]]:
+        """Run a HUGR logic op on booleans, as boolean functions of the outcomes."""
+        constants = [self.bdd.false, self.bdd.true]
+        f = LOGIC[name](*(constants[b] if isinstance(b, int) else b for b, _ in bools))
+        return [(constants.index(f) if f in constants else f, [])]
+
+    def successors(self, block: Node) -> list[Node]:
+        """Return the blocks of a CFG that ``block`` goes to, by tag."""
+        if block not in self.after:
+            ports = range(self.hugr.num_out_ports(block))
+            links = [self.hugr.linked_ports(block.out(k)) for k in ports]
+            self.after[block] = [next(iter(ls)).node for ls in links]
+        return self.after[block]
+
+    def join(self, block: Node) -> Node:
+        """Return the first block of a CFG that every path from ``block`` reaches."""
+        blocks = self.hugr.children(self.hugr[block].parent)
+        backward = nx.DiGraph((s, b) for b in blocks for s in self.successors(b))
+        return nx.immediate_dominators(backward, blocks[1])[block]
+
+    def walk(self, block: Node, ins: list[Value], stop: Node) -> list[Value]:
+        """Run a CFG from ``block`` until ``stop``, returning the inputs of ``stop``."""
+        while block != stop:
+            (tag, fields), *rest = self.run(block, ins)
+            if isinstance(tag, int):
+                block, ins = self.successors(block)[tag], fields + rest
+                continue
+            join, ends = self.join(block), []
+            sign, ancillas, pending = self.sign, self.ancillas, self.pending
+            for after in self.successors(block)[::-1]:
+                self.sign, self.ancillas, self.pending = sign, ancillas, list(pending)
+                outs = self.walk(after, fields + rest, join)
+                ends.append((outs, self.sign, self.ancillas, self.pending))
+            ins, self.sign, self.ancillas, self.pending = merge(tag, *ends)
+            block = join
+        return ins
+
+    def prepare(self, region: Node) -> PreparedRegion:
+        """Return the nodes of a region in order, and the static values they read."""
+        nodes, outside = [], {}
+        for node in self.hugr.sorted_region_nodes(region):
+            op = self.hugr[node].op
+            if isinstance(op, ops.RegisteredOp):
+                op = op.ext_op
+            ports = [s[0] for p, s in self.hugr.incoming_links(node) if p.offset >= 0]
+            for p in ports:
+                source = self.hugr[p.node]
+                if isinstance(source.op, ops.Const):
+                    outside[p.node.idx] = [const(source.op.val)]
+                elif source.parent != region:
+                    outside[p.node.idx] = [p.node]
+            name = op.op_def().qualified_name() if isinstance(op, ops.ExtOp) else ""
+            nodes.append((node, op, name, [(p.node.idx, p.offset) for p in ports]))
+        return nodes, outside
 
     def call(self, f: Node, args: list[Value]) -> list[Value]:
         """Run a function, or its model if it is one of the gadgets."""
         name = self.hugr[f].op.f_name  # ty: ignore[unresolved-attribute]
         model = self.gadgets.get(name.removeprefix("__modified__").removesuffix("[]"))
+        if name.replace("__modified__", "").split("[")[0] == self.ccz:
+            model = Sim.phase
         try:
-            return model(self, *args) if model else self.run(f, args)
+            if model:
+                refuse_h(flat(args), "a gadget")
+                return model(self, *args)
+            return self.run(f, args)
         except Exception as error:
             error.add_note(f"in {name}")
             raise
 
     def run(self, region: Node, ins: list[Value]) -> list[Value]:
         """Evaluate a dataflow region and return what reaches its Output node."""
-        env: dict[tuple[int, int], Value] = {}
         if region not in self.nodes:
-            self.nodes[region] = []
-            for node in self.hugr.sorted_region_nodes(region):
-                links = self.hugr.incoming_links(node)
-                ports = [s[0] for p, s in links if p.offset >= 0]
-                sources = [self.source(p) for p in ports]
-                self.nodes[region].append((node, self.hugr[node].op, sources))
-        for node, op, sources in self.nodes[region]:
-            args = [env.get(key, outside) for key, outside in sources]
+            self.nodes[region] = self.prepare(region)
+        nodes, outside = self.nodes[region]
+        env = dict(outside)  # the outputs of each node, by node index
+        for node, op, name, sources in nodes:
+            args = [env[n][k] for n, k in sources]
             match type(op):
                 case ops.Input:
                     outs = ins
@@ -234,22 +353,26 @@ class Sim:
                     outs = [(op.tag, args)]
                 case ops.Conditional:
                     (tag, fields), *rest = args
+                    if not isinstance(tag, int):
+                        raise NotImplementedError(
+                            "a conditional depends on a measurement outcome"
+                        )
                     outs = self.run(self.hugr.children(node)[tag], fields + rest)
                 case ops.TailLoop:
                     tag, outs = 0, args
                     while not tag:
                         (tag, fields), *rest = self.run(node, outs)
+                        if not isinstance(tag, int):
+                            raise NotImplementedError(
+                                "a loop depends on a measurement outcome"
+                            )
                         outs = fields + rest
                 case ops.CFG:
                     block, exit_block = self.hugr.children(node)[:2]
-                    outs = args
-                    while block != exit_block:
-                        (tag, fields), *rest = self.run(block, outs)
-                        block = next(iter(self.hugr.linked_ports(block.out(tag)))).node
-                        outs = fields + rest
+                    outs = self.walk(block, args, exit_block)
                 case ops.ExtOp:
-                    name = op.op_def().qualified_name()
                     kind = name.removeprefix("collections.borrow_arr.")
+                    gate = name.removeprefix("tket.quantum.")
                     if kind == "discard_all_borrowed":
                         assert all(x is None for x in args[0]), "an array is not empty"
                     elif kind in ("borrow", "get", "set", "return"):
@@ -265,12 +388,21 @@ class Sim:
                         outs = [self.bdd.false]
                     elif name == "collections.borrow_arr.new_all_borrowed":
                         outs = [[None] * op.args[0].n]
+                    elif gate in ("X", "CX", "Toffoli"):
+                        outs = self.flip(*args)
+                    elif gate in ("Z", "CZ"):
+                        outs = self.phase(*args)
+                    elif gate == "Reset":
+                        outs = self.reset(*args)
+                    elif gate == "MeasureFree":
+                        outs = self.measure(*args)
+                    elif name in LOGIC:
+                        outs = self.logic(name, *args)
                     elif name in OPS:
                         outs = OPS[name](*args) or []
                     else:
                         raise NotImplementedError(f"op {name}")
                 case _:
                     raise NotImplementedError(f"HUGR op {type(op).__name__}")
-            for i, v in enumerate(outs):
-                env[node.idx, i] = v
+            env[node.idx] = outs
         return result
