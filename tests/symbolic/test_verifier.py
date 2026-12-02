@@ -15,13 +15,12 @@ from guppyalgos.primitives.gate_decompositions.and_op import (
 )
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import _rtof4
 from guppyalgos.testing import get_unitary
-from tests.symbolic.symint import xor
-from tests.symbolic.verifier import verify
+from guppyalgos.testing.symbolic.verifier import verify
 
 
 def and_into(a, b, t):
     """Flip ``t`` if ``a`` and ``b`` are set."""
-    return a, b, xor(t, a & b)
+    return a, b, t ^ (a & b)
 
 
 @guppy
@@ -209,7 +208,7 @@ def test_wrong_circuit_fails(circuit, error, message):
 
 
 def test_rtof4():
-    """Test that ``_rtof4`` and its dagger do what sim.py's model assumes."""
+    """Test that ``_rtof4`` and its dagger do what the verifier's model assumes."""
 
     @guppy
     @no_type_check
