@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from functools import reduce
-from operator import and_, or_
+from operator import add, and_, mul, neg, or_, sub
+from operator import xor as bit_xor
 from typing import TYPE_CHECKING, Any
 
 import networkx as nx
@@ -94,6 +95,16 @@ def put(arr: list[Value], i: int, x: Value) -> list[Value]:
     return [*arr[:i], x, *arr[i + 1 :]]
 
 
+def swap(arr: list[Value], i: int, j: int) -> list[Value]:
+    """Exchange two occupied slots in a copy of the array."""
+    for index in (i, j):
+        assert 0 <= index < len(arr), "an array index is out of range"
+        assert arr[index] is not None, "an array slot is empty"
+    result = list(arr)
+    result[i], result[j] = result[j], result[i]
+    return [(1, [result])]
+
+
 def flat(args: Iterable[Value]) -> list[Value]:
     """Return the qubits in ``args``, a list of qubits and qubit arrays, in order."""
     return [q for arg in args for q in (flat(arg) if isinstance(arg, list) else [arg])]
@@ -131,22 +142,25 @@ LOGIC: dict[str, Callable[..., Function]] = {
     "logic.Eq": lambda u, v: ~xor(u, v),
 }
 
+WRAPPING_INT_OPS: dict[str, Callable[..., int]] = {
+    "arithmetic.int.iadd": add,
+    "arithmetic.int.isub": sub,
+    "arithmetic.int.imul": mul,
+    "arithmetic.int.ineg": neg,
+    "arithmetic.int.ior": or_,
+    "arithmetic.int.ixor": bit_xor,
+}
+
+INT_ARITHMETIC = {*WRAPPING_INT_OPS, "arithmetic.int.ishr", "arithmetic.int.idivmod_u"}
+
 OPS: dict[str, Callable[..., list[Value] | None]] = {
     "tket.quantum.H": lambda q: [q.v if isinstance(q, XBasis) else XBasis(q)],
     "tket.quantum.QFree": discard,
     "tket.measurement.Read": lambda b: [b],
     "tket.guppy.drop": lambda x: None,
-    "arithmetic.int.iadd": lambda a, b: [a + b],
-    "arithmetic.int.isub": lambda a, b: [a - b],
-    "arithmetic.int.imul": lambda a, b: [a * b],
     "arithmetic.int.idiv_s": lambda a, b: [a // b],
     "arithmetic.int.imod_s": lambda a, b: [a % b],
     "arithmetic.int.ipow": lambda a, b: [a**b],
-    "arithmetic.int.ineg": lambda a: [-a],
-    "arithmetic.int.ixor": lambda a, b: [a ^ b],
-    "arithmetic.int.ior": lambda a, b: [a | b],
-    "arithmetic.int.ishr": lambda a, b: [a % 2**64 >> b],
-    "arithmetic.int.idivmod_u": lambda a, b: list(divmod(a, b)),
     "arithmetic.int.ieq": lambda a, b: [boolean(a == b)],
     "arithmetic.int.ine": lambda a, b: [boolean(a != b)],
     "arithmetic.int.ilt_s": lambda a, b: [boolean(a < b)],
@@ -162,9 +176,7 @@ OPS: dict[str, Callable[..., list[Value] | None]] = {
     "collections.borrow_arr.is_borrowed": lambda arr, i: [arr, boolean(arr[i] is None)],
     "collections.borrow_arr.get": lambda arr, i: [(1, [arr[i]]), arr],
     "collections.borrow_arr.set": lambda arr, i, x: [(1, [arr[i], put(arr, i, x)])],
-    "collections.borrow_arr.swap": lambda arr, i, j: [
-        (1, [put(put(arr, i, arr[j]), j, arr[i])])
-    ],
+    "collections.borrow_arr.swap": swap,
     "collections.borrow_arr.unpack": lambda arr: arr,
     "collections.borrow_arr.clone": lambda arr: [arr, list(arr)],
     "collections.borrow_arr.to_array": lambda arr: [arr],
@@ -173,6 +185,24 @@ OPS: dict[str, Callable[..., list[Value] | None]] = {
     "collections.array.unpack": lambda arr: arr,
     "collections.static_array.get": lambda arr, i: [(1, [arr[i]])],
 }
+
+
+def signed(value: int, width: int) -> int:
+    """Interpret the low bits as a signed HUGR integer."""
+    sign_bit = 1 << (width - 1)
+    return (value + sign_bit) % (2 * sign_bit) - sign_bit
+
+
+def int_arithmetic(name: str, log_width: int, args: list[Value]) -> list[Value]:
+    """Run fixed-width HUGR arithmetic on concrete integers."""
+    width = 1 << log_width
+    if name in WRAPPING_INT_OPS:
+        return [signed(WRAPPING_INT_OPS[name](*args), width)]
+    # Logical shifts and unsigned division treat the inputs as bit patterns.
+    a, b = (value % (1 << width) for value in args)
+    if name == "arithmetic.int.ishr":
+        return [signed(a >> b, width)]
+    return [signed(result, width) for result in divmod(a, b)]
 
 
 def const(v: val.Value) -> Value:
@@ -196,7 +226,7 @@ def unserialize(d: dict[str, Any]) -> Value:
     # an integer is stored as its unsigned bit pattern, as hugr's IntVal does
     payload = d["value"]["v"]
     width, value = 1 << payload["log_width"], int(payload["value"])
-    return value - (1 << width) if value >> width - 1 else value
+    return signed(value, width)
 
 
 class Sim:
@@ -406,6 +436,8 @@ class Sim:
                         outs = self.measure(*args)
                     elif name in LOGIC:
                         outs = self.logic(name, *args)
+                    elif name in INT_ARITHMETIC:
+                        outs = int_arithmetic(name, op.args[0].n, args)
                     elif name in OPS:
                         outs = OPS[name](*args) or []
                     else:
