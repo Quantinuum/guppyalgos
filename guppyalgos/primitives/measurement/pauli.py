@@ -15,11 +15,10 @@ from typing import TextIO, cast, no_type_check
 import zixy.qubit.pauli as zqp
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
-from guppylang.std.builtins import array, comptime, nat, output, owned
-from guppylang.std.quantum import collect_measurements, measure, measure_array, qubit
+from guppylang.std.builtins import array, comptime, control, nat, output, owned
+from guppylang.std.quantum import collect_measurements, h, measure, measure_array, qubit
 
-from guppyalgos.algorithms.phase_estimation import hadamard_test
-from guppyalgos.primitives.pauli import pauli_to_cntrl_gate, pauli_to_z_basis
+from guppyalgos.primitives.pauli import pauli_to_gate, pauli_to_z_basis
 
 from .stats import (
     BinaryShotEstimate,
@@ -237,7 +236,7 @@ def make_hadamard_test_pauli[n_q: nat](
     stream. Repeated shots estimate the expectation value of the observable
     associated with ``pauli_string``.
     """
-    controlled_pauli = pauli_to_cntrl_gate(pauli_string, size)
+    pauli = pauli_to_gate(pauli_string, size)
 
     @guppy
     @no_type_check
@@ -245,7 +244,10 @@ def make_hadamard_test_pauli[n_q: nat](
         unitary_regs: array[qubit, comptime(size)],
     ) -> None:
         ancilla = qubit()
-        hadamard_test(ancilla, unitary_regs, controlled_pauli)
+        h(ancilla)
+        with control(ancilla):
+            pauli(unitary_regs)
+        h(ancilla)
         output("ancilla", measure(ancilla).read())
 
     return hadamard_test_pauli
