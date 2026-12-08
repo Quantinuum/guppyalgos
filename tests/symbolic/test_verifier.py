@@ -165,6 +165,31 @@ def test_correct_circuit_passes():
     verify(correct_circuit, and_into)
 
 
+def test_signed_division_controls_a_gate():
+    """Model floor division and remainder for signed 64-bit inputs."""
+
+    @guppy
+    @no_type_check
+    def matches_divmod(a: int, b: int, quotient: int, remainder: int) -> bool:
+        return a // b == quotient and a % b == remainder
+
+    @guppy
+    @no_type_check
+    def circuit(q: qubit) -> None:
+        min_int = -9223372036854775807 - 1
+        if (
+            matches_divmod(-7, 3, -3, 2)
+            and matches_divmod(7, -3, -3, -2)
+            and matches_divmod(-7, -3, 2, -1)
+            and matches_divmod(min_int, 3, -3074457345618258603, 1)
+            and matches_divmod(min_int, min_int, 1, 0)
+            and matches_divmod(min_int, -1, min_int, 0)
+        ):
+            x(q)
+
+    verify(circuit, lambda q: (~q,))
+
+
 def test_ancilla_count_is_checked():
     """The verifier rejects a circuit that holds more ancillas than it may."""
 
