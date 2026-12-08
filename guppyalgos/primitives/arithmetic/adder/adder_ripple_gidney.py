@@ -11,17 +11,18 @@ References:
 from typing import no_type_check
 
 from guppylang import guppy
-from guppylang.std.builtins import array, comptime, nat
-from guppylang.std.quantum import cx, discard_array, qubit, discard, toffoli
+from guppylang.std.builtins import array, comptime, control, dagger, nat
+from guppylang.std.quantum import cx, discard_array, qubit, discard, toffoli, x
 
 from guppyalgos.primitives.gate_decompositions.and_op import (
+    temp_and,
     temp_and_compute,
     temp_and_uncompute,
 )
 from guppyalgos.utils import qarray
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def _cxx(control: qubit, target1: qubit, target2: qubit) -> None:
     cx(control, target1)
@@ -47,28 +48,6 @@ def _ccx(ctrl: qubit, x: qubit, y: qubit) -> None:
 
 @guppy
 @no_type_check
-def _temp_and_cccx(ctrl: qubit, x: qubit, y: qubit, z: qubit) -> None:
-    """Triply-controlled temporary AND gate via Gidney's measurement-based AND."""
-    anc = qubit()
-    temp_and_compute(ctrl, x, anc)
-    temp_and_compute(anc, y, z)
-    temp_and_uncompute(ctrl, x, anc)
-    discard(anc)
-
-
-@guppy
-@no_type_check
-def _temp_and_cccx_uncompute(ctrl: qubit, x: qubit, y: qubit, z: qubit) -> None:
-    """Triply-controlled uncomputation of AND gate."""
-    anc = qubit()
-    temp_and_compute(ctrl, x, anc)
-    temp_and_uncompute(anc, y, z)
-    temp_and_uncompute(ctrl, x, anc)
-    discard(anc)
-
-
-@guppy
-@no_type_check
 def _cccx_toggle(
     ctrl: qubit,
     x: qubit,
@@ -83,7 +62,7 @@ def _cccx_toggle(
     discard(anc)
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def _g_majority_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
     """Gidney-majority gate.
@@ -102,33 +81,11 @@ def _g_majority_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
 
     """
     _cxx(c, a, b)
-    temp_and_compute(a, b, carry_out)
+    temp_and(a, b, carry_out)
     cx(c, carry_out)
 
 
-@guppy
-@no_type_check
-def _g_majority_inverse_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
-    """Inverse of the Gidney-majority gate.
-
-    This gate applies the inverse of _g_majority_gate.
-
-    Circuit:
-        c: ──■────────■────■─────
-             │        │    │
-        a: ──┼───■────X────┼─────
-             │   │         │
-        b: ──┼───■─────────X─────
-             │   │
-        C: ──X───
-
-    """
-    cx(c, carry_out)
-    temp_and_uncompute(a, b, carry_out)
-    _cxx(c, a, b)
-
-
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def _g_unmajority_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
     """G-unmajority gate.
@@ -148,35 +105,13 @@ def _g_unmajority_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
 
     """
     cx(c, carry_out)
-    temp_and_uncompute(a, b, carry_out)
+    with dagger:
+        temp_and(a, b, carry_out)
     cx(c, a)
     cx(a, b)
 
 
-@guppy
-@no_type_check
-def _g_unmajority_inverse_gate(a: qubit, b: qubit, c: qubit, carry_out: qubit) -> None:
-    """Inverse of the Gidney-unmajority gate.
-
-    This gate applies the inverse of _g_unmajority_gate.
-
-    Circuit:
-        c: ───────■───────■─────
-                  │       │
-        a: ──■────X───■───┼─────
-             │        │   │
-        b: ──X────────■───┼─────
-                      │   │
-        0:             ───X─────
-
-    """
-    cx(a, b)
-    cx(c, a)
-    temp_and_compute(a, b, carry_out)
-    cx(c, carry_out)
-
-
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def _gmaj_gumaj_bottom_carry_out_gate(
     a: qubit, b: qubit, c: qubit, carry_out: qubit
@@ -200,53 +135,10 @@ def _gmaj_gumaj_bottom_carry_out_gate(
 
     """
     _cxx(c, a, b)
-    temp_and_compute(a, b, carry_out)
+    temp_and(a, b, carry_out)
     cx(c, carry_out)
     cx(c, a)
     cx(a, b)
-
-
-@guppy
-@no_type_check
-def _gmaj_gumaj_bottom_carry_out_inverse_gate(
-    a: qubit,
-    b: qubit,
-    c: qubit,
-    carry_out: qubit,
-    uncompute_carry_out: bool,
-) -> None:
-    """Apply the inverse of _gmaj_gumaj_bottom_carry_out_gate.
-
-    Circuit:
-        c: ───────■───────■────■────■─────
-                  │       │    │    │
-        a: ──■────X───■───┼────X────┼─────
-             │        │   │         │
-        b: ──X────────■───┼─────────X─────
-                      │   │
-        0:             ───X───────────────
-
-    Args:
-        a: Most-significant qubit of the first input register.
-        b: Most-significant qubit of the second input/output register.
-        c: Carry qubit from the preceding ripple stage.
-        carry_out: Final carry-out.
-        uncompute_carry_out: If `True`, uncompute the carry-out already stored in
-            `carry_out`. If `False`, `carry_out` must be a clean ancilla and is
-            populated with the carry-out produced by the inverse circuit.
-
-    """
-    cx(a, b)
-    cx(c, a)
-
-    if uncompute_carry_out:
-        cx(c, carry_out)
-        temp_and_uncompute(a, b, carry_out)
-    else:
-        temp_and_compute(a, b, carry_out)
-        cx(c, carry_out)
-
-    _cxx(c, a, b)
 
 
 @guppy
@@ -331,15 +223,17 @@ def adder_ripple_gidney_mod_dagger[n: nat](
     temp_and_compute(a_reg[0], b_reg[0], anc[0])
 
     for i in range(n - 2):
-        _g_unmajority_inverse_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
+        with dagger:
+            _g_unmajority_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
 
     cx(a_reg[n - 1], b_reg[n - 1])
     cx(anc[n - 2], b_reg[n - 1])
 
     for i in range(n - 2):
-        _g_majority_inverse_gate(
-            a_reg[n - 2 - i], b_reg[n - 2 - i], anc[n - 3 - i], anc[n - 2 - i]
-        )
+        with dagger:
+            _g_majority_gate(
+                a_reg[n - 2 - i], b_reg[n - 2 - i], anc[n - 3 - i], anc[n - 2 - i]
+            )
 
     temp_and_uncompute(a_reg[0], b_reg[0], anc[0])
 
@@ -440,20 +334,30 @@ def _adder_ripple_gidney_carry_out_dagger_impl[n: nat](
     # Forward sweep                                                      #
     # ------------------------------------------------------------------ #
     for i in range(n - 2):
-        _g_unmajority_inverse_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
+        with dagger:
+            _g_unmajority_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
 
-    _gmaj_gumaj_bottom_carry_out_inverse_gate(
-        a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out, uncompute_carry_out
-    )
+    if uncompute_carry_out:
+        with dagger:
+            _gmaj_gumaj_bottom_carry_out_gate(
+                a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out
+            )
+    else:
+        x(b_reg[n - 1])
+        _gmaj_gumaj_bottom_carry_out_gate(
+            a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out
+        )
+        x(b_reg[n - 1])
 
     # ------------------------------------------------------------------ #
     # Reverse sweep                                                      #
     # ------------------------------------------------------------------ #
 
     for i in range(n - 2):
-        _g_majority_inverse_gate(
-            a_reg[n - 2 - i], b_reg[n - 2 - i], anc[n - 3 - i], anc[n - 2 - i]
-        )
+        with dagger:
+            _g_majority_gate(
+                a_reg[n - 2 - i], b_reg[n - 2 - i], anc[n - 3 - i], anc[n - 2 - i]
+            )
 
     temp_and_uncompute(a_reg[0], b_reg[0], anc[0])
 
@@ -547,7 +451,8 @@ def _cntrl_gmaj_gumaj_bottom_carry_out_gate(
     """
     _cxx(c, a, b)
 
-    _temp_and_cccx(ctrl, a, b, carry_out)
+    with control(ctrl):
+        temp_and(a, b, carry_out)
     _ccx(ctrl, c, carry_out)
     _ccx(ctrl, a, b)
 
@@ -562,7 +467,6 @@ def _cntrl_gmaj_gumaj_bottom_carry_out_inverse_gate(
     b: qubit,
     c: qubit,
     carry_out: qubit,
-    uncompute_carry_out: bool,
 ) -> None:
     """Apply the inverse of _cntrl_gmaj_gumaj_bottom_carry_out_gate.
 
@@ -572,20 +476,14 @@ def _cntrl_gmaj_gumaj_bottom_carry_out_inverse_gate(
         b: Most-significant qubit of the second input/output register.
         c: Carry qubit from the preceding ripple stage.
         carry_out: Final carry-out.
-        uncompute_carry_out: If `True`, uncompute the carry-out already stored in
-            `carry_out`. If `False`, `carry_out` must be a clean ancilla and is
-            populated with the carry-out produced by the inverse circuit.
 
     """
     cx(a, b)
     cx(c, a)
 
-    if uncompute_carry_out:
-        _ccx(ctrl, c, carry_out)
-        _temp_and_cccx_uncompute(ctrl, a, b, carry_out)
-    else:
-        _temp_and_cccx(ctrl, a, b, carry_out)
-        _ccx(ctrl, c, carry_out)
+    _ccx(ctrl, c, carry_out)
+    with control(ctrl), dagger:
+        temp_and(a, b, carry_out)
 
     _ccx(ctrl, a, b)
 
@@ -686,7 +584,8 @@ def cntrl_adder_ripple_gidney_mod_dagger[n: nat](
     temp_and_compute(a_reg[0], b_reg[0], anc[0])
 
     for i in range(n - 2):
-        _g_unmajority_inverse_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
+        with dagger:
+            _g_unmajority_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
 
     _cntrl_gmaj_gumaj_bottom_mod_gate(ctrl, a_reg[n - 1], b_reg[n - 1], anc[n - 2])
 
@@ -811,11 +710,19 @@ def _cntrl_adder_ripple_gidney_carry_out_dagger_impl[n: nat](
     # Forward sweep                                                      #
     # ------------------------------------------------------------------ #
     for i in range(n - 2):
-        _g_unmajority_inverse_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
+        with dagger:
+            _g_unmajority_gate(a_reg[i + 1], b_reg[i + 1], anc[i], anc[i + 1])
 
-    _cntrl_gmaj_gumaj_bottom_carry_out_inverse_gate(
-        ctrl, a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out, uncompute_carry_out
-    )
+    if uncompute_carry_out:
+        _cntrl_gmaj_gumaj_bottom_carry_out_inverse_gate(
+            ctrl, a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out
+        )
+    else:
+        x(b_reg[n - 1])
+        _cntrl_gmaj_gumaj_bottom_carry_out_gate(
+            ctrl, a_reg[n - 1], b_reg[n - 1], anc[n - 2], carry_out
+        )
+        x(b_reg[n - 1])
 
     # ------------------------------------------------------------------ #
     # Reverse sweep                                                      #
