@@ -162,6 +162,9 @@ OPS: dict[str, Callable[..., list[Value] | None]] = {
     "collections.borrow_arr.is_borrowed": lambda arr, i: [arr, boolean(arr[i] is None)],
     "collections.borrow_arr.get": lambda arr, i: [(1, [arr[i]]), arr],
     "collections.borrow_arr.set": lambda arr, i, x: [(1, [arr[i], put(arr, i, x)])],
+    "collections.borrow_arr.swap": lambda arr, i, j: [
+        (1, [put(put(arr, i, arr[j]), j, arr[i])])
+    ],
     "collections.borrow_arr.unpack": lambda arr: arr,
     "collections.borrow_arr.clone": lambda arr: [arr, list(arr)],
     "collections.borrow_arr.to_array": lambda arr: [arr],
