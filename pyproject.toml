@@ -20,7 +20,7 @@ dependencies = [
     "pandas",
     "numpy",
     "scipy",
-    "zixy>=0.4.0",
+    "zixy>=0.4.0,<0.5",
 ]
 
 

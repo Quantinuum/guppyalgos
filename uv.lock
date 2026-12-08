@@ -718,7 +718,7 @@ requires-dist = [
     { name = "sphinx-math-dollar", marker = "extra == 'dev-dependencies'", specifier = ">=1.2.1" },
     { name = "sphinxcontrib-tikz", marker = "extra == 'dev-dependencies'", specifier = ">=0.4.20" },
     { name = "ty", marker = "extra == 'dev-dependencies'", specifier = "==0.0.99" },
-    { name = "zixy", specifier = ">=0.4.0" },
+    { name = "zixy", specifier = ">=0.4.0,<0.5" },
 ]
 provides-extras = ["dev-dependencies", "numba"]
 
