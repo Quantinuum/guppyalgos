@@ -16,7 +16,7 @@ authors = [
 ]
 
 dependencies = [
-    "guppylang>=1.2.1",
+    "guppylang>=1.3.0",
     "pandas",
     "numpy",
     "scipy",
