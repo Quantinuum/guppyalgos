@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -37,7 +37,7 @@ REPRESENTATIVE_4Q_STRINGS = [
 
 
 def pauli_exp_test_fn(
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
     rz_method: GuppyFunctionDefinition[[qubit, angle], None],
@@ -54,7 +54,7 @@ def pauli_exp_test_fn(
     the pauli string acts on less than the full qubit register.
 
     Args:
-        pauli_string (zqp.String): zixy String representing the Pauli to be
+        pauli_string (zqo.String): zixy String representing the Pauli to be
             exponentiated
         n_state_qubits: number of qubits in the register to apply the Pauli exponential
         cx_ladder (Ladder): CX ladder implementing Ladder protocol.
@@ -93,7 +93,7 @@ def test_pauli_exp_2q(
     rz_method: GuppyFunctionDefinition[[qubit, angle], None],
 ) -> None:
     """Test 2-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
 
 
@@ -114,7 +114,7 @@ def test_pauli_exp_3q(
     rz_method: GuppyFunctionDefinition[[qubit, angle], None],
 ) -> None:
     """Test 3-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
 
 
@@ -135,7 +135,7 @@ def test_pauli_exp_4q(
     rz_method: GuppyFunctionDefinition[[qubit, angle], None],
 ) -> None:
     """Test 4-qubit pauli exponentials over various pauli strings and methods."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(pauli_string, n_state_qubits, cx_ladder, rz_method)
 
 
@@ -145,7 +145,7 @@ def test_pauli_exp_invalid_pauli() -> None:
     The pauli exponential requires at least 1 non-identity Pauli operator. This
     test checks that a ValueError is raised for the all-identity case.
     """
-    pauli_string = zqp.String.from_str("I0 I1 I2", 3)
+    pauli_string = zqo.String.from_str("I0 I1 I2", 3)
 
     with pytest.raises(
         ValueError,

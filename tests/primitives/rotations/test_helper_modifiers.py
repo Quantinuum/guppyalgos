@@ -3,7 +3,7 @@
 from typing import no_type_check
 
 import numpy as np
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import comptime, guppy
 from guppylang.std.builtins import array, control, dagger
 from guppylang.std.quantum import angle, qubit
@@ -22,7 +22,7 @@ from guppyalgos.testing import assert_unitary_modifiers
 
 def test_rotation_helper_compilation() -> None:
     """Compile generated modes for basis factories and runtime-angle helpers."""
-    basis = pauli_to_z_basis(zqp.String.from_str("X0 Y1"), 2)
+    basis = pauli_to_z_basis(zqo.String.from_str("X0 Y1"), 2)
 
     @guppy
     @no_type_check

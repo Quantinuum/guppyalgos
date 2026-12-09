@@ -6,7 +6,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.std.angles import pi
 from guppylang.std.builtins import array
@@ -25,7 +25,7 @@ from guppyalgos.utils import qarray, trotter_step_matrix
 
 
 def cntrl_trotter_blocks(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     n_state_qubits: int,
     time_step: float,
 ) -> tuple[
@@ -65,7 +65,7 @@ def cntrl_trotter_blocks(
 
 
 def assert_cntrl_trotter_blocks_match(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
 ) -> None:
     """Check the control blocks against the classical first-order Trotter step."""
@@ -86,7 +86,7 @@ def assert_cntrl_trotter_blocks_match(
 
 
 def cntrl_trotter_statevector(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
 ) -> np.ndarray:
     """Return the two-qubit statevector after one controlled Trotter step."""
@@ -109,7 +109,7 @@ def cntrl_trotter_statevector(
 
 
 def assert_cntrl_trotter_cntrl_phase(
-    ham_op: zqp.RealTermSum, time_step: float, expected_phase: complex
+    ham_op: zqo.RealTermSum, time_step: float, expected_phase: complex
 ) -> None:
     """Check that a one-qubit controlled Trotter step kicks back the right phase."""
     result_state = cntrl_trotter_statevector(ham_op, time_step)
@@ -132,7 +132,7 @@ def assert_cntrl_trotter_cntrl_phase(
         lazy_fixture("ham_2q_posreal_1"),
     ],
 )
-def test_cntrl_trotter_blocks(ham_op: zqp.RealTermSum) -> None:
+def test_cntrl_trotter_blocks(ham_op: zqo.RealTermSum) -> None:
     """Check ``00 ~= I``, ``01 = 10 = 0``, and ``11 ~=`` the classical Trotter step."""
     time_step = 0.3
     assert_cntrl_trotter_blocks_match(ham_op, time_step)
@@ -145,7 +145,7 @@ def test_cntrl_trotter_blocks(ham_op: zqp.RealTermSum) -> None:
     ],
 )
 def test_cntrl_trotter_default_n_state_qubits(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
 ) -> None:
     """Check omitted ``n_state_qubits`` defaults to ``len(ham_op.qubits)``."""
     n_state_qubits = len(ham_op.qubits)
@@ -170,7 +170,7 @@ def test_cntrl_trotter_default_n_state_qubits(
 
 def test_cntrl_trotter_identity_phase() -> None:
     """Check that an identity term kicks back the expected phase onto the control."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, I0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, I0)")
     time_step = 0.7
     expected_phase = np.exp(-1j * 0.5 * np.pi * 0.5 * time_step)
     assert_cntrl_trotter_cntrl_phase(ham_op, time_step, expected_phase)
@@ -180,7 +180,7 @@ def test_cntrl_trotter_single_qubit_z() -> None:
     """Check the ``0.5 * Z`` toy model matches a direct ``crz`` reference exactly."""
     phi = 0.33
     time_step = -4 * phi
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0)")
     expected_phase = np.exp(1j * np.pi * phi)
     assert_cntrl_trotter_cntrl_phase(ham_op, time_step, expected_phase)
 
@@ -210,13 +210,13 @@ def test_cntrl_trotter_identity_and_single_qubit_z() -> None:
     """Check identity and non-identity terms accumulate on the control branch."""
     phi = 0.2
     time_step = -4 * phi
-    ham_op = zqp.RealTermSum.from_str("(0.25, I0), (0.5, Z0)")
+    ham_op = zqo.RealTermSum.from_str("(0.25, I0), (0.5, Z0)")
     expected_phase = np.exp(1j * 1.5 * np.pi * phi)
     assert_cntrl_trotter_cntrl_phase(ham_op, time_step, expected_phase)
 
 
 def test_cntrl_trotter_commuting_terms(
-    ham_commuting_comp_basis_fixture: tuple[zqp.RealTermSum, float],
+    ham_commuting_comp_basis_fixture: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check small computational-basis-diagonal commuting examples.
 
@@ -228,7 +228,7 @@ def test_cntrl_trotter_commuting_terms(
 
 
 def test_cntrl_trotter_noncommuting_terms(
-    ham_noncommuting_fixture: tuple[zqp.RealTermSum, float],
+    ham_noncommuting_fixture: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check small noncommuting examples against the classical Trotter matrix."""
     ham_op, time_step = ham_noncommuting_fixture
@@ -236,7 +236,7 @@ def test_cntrl_trotter_noncommuting_terms(
 
 
 def test_commuting_trotter_step_matches_exact_exponential(
-    ham_commuting_comp_basis_fixture: tuple[zqp.RealTermSum, float],
+    ham_commuting_comp_basis_fixture: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check exactness for computational-basis-diagonal commuting examples."""
     ham_op, time_step = ham_commuting_comp_basis_fixture
@@ -248,7 +248,7 @@ def test_commuting_trotter_step_matches_exact_exponential(
 
 
 def test_noncommuting_trotter_step_differs_from_exact_exponential(
-    ham_noncommuting_fixture: tuple[zqp.RealTermSum, float],
+    ham_noncommuting_fixture: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check that first-order Trotter differs from the exact step."""
     ham_op, time_step = ham_noncommuting_fixture

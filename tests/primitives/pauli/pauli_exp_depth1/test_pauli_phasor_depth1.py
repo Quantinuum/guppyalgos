@@ -7,7 +7,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.std.angles import angle
 from guppylang.std.builtins import comptime
@@ -39,7 +39,7 @@ def test_pauli_phasor_depth1_matches_pauli_exp_for_all_measurement_branches(
     n_state_qubits: int,
 ) -> None:
     """Depth-1 phasor should match ``pauli_exp_matrix`` on every replayed branch."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     theta = 0.3
 
     depth1_gadget = pauli_exp_depth1(pauli_string, n_state_qubits)
@@ -86,7 +86,7 @@ def test_pauli_phasor_depth1_matches_pauli_exp_for_all_measurement_branches2(
     n_state_qubits: int,
 ) -> None:
     """Depth-1 phasor should match ``pauli_exp_matrix`` on every replayed branch."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     theta = 0.3
 
     depth1_gadget = pauli_exp_depth1(pauli_string, n_state_qubits)

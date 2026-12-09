@@ -1,6 +1,6 @@
 """Pauli select primitives."""
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import qubit
@@ -14,7 +14,7 @@ from guppyalgos.primitives.pauli import pauli_to_cntrl_gate
 
 
 def pauli_select_unary_iteration[n_i_q: nat, n_s_q: nat](
-    pauli_strings: zqp.Strings,
+    pauli_strings: zqo.Strings,
     n_state_qubits: int,
     comp_and_op: GuppyFunctionDefinition[
         [qubit, qubit, qubit], None
@@ -30,7 +30,7 @@ def pauli_select_unary_iteration[n_i_q: nat, n_s_q: nat](
     iteration. See select_unary_iteration for details of the iteration procedure.
 
     Args:
-        pauli_strings (zqp.Strings): Pauli strings where `pauli_strings[i]` is applied
+        pauli_strings (zqo.Strings): Pauli strings where `pauli_strings[i]` is applied
             on the state register controlled on the bitstring `i` in the index register
         n_state_qubits: number of qubits in the register where the Pauli strings are
             applied

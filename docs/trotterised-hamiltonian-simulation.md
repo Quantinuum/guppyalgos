@@ -30,16 +30,16 @@ P_j\in\{I,X,Y,Z\}^{\otimes n}.
 $$
 
 ```{code-cell} ipython3
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
-pauli_string = zqp.String.from_str("Z0 X1", 2)
-hamiltonian = zqp.RealTermSum.from_str(
+pauli_string = zqo.String.from_str("Z0 X1", 2)
+hamiltonian = zqo.RealTermSum.from_str(
     "(-0.5, Z0 X1), (-0.1, X0 Z1), (-0.2, Y0 Y1)"
 )
 ```
 
-- `zqp.String` represents one tensor product of Pauli operators.
-- `zqp.RealTermSum` represents a Hermitian Pauli Hamiltonian by pairing those
+- `zqo.String` represents one tensor product of Pauli operators.
+- `zqo.RealTermSum` represents a Hermitian Pauli Hamiltonian by pairing those
   strings with real coefficients.
 - `trotter_first_order` converts every non-identity term into a Pauli
   exponential.
@@ -116,7 +116,7 @@ the gadget is built:
 
 | Input | Default | Other supported use |
 | --- | --- | --- |
-| `pauli_string` | Required `zqp.String` | Any $I/X/Y/Z$ tensor product; `pauli_exp` requires at least one non-identity Pauli. |
+| `pauli_string` | Required `zqo.String` | Any $I/X/Y/Z$ tensor product; `pauli_exp` requires at least one non-identity Pauli. |
 | `n_qubits` | Required integer | May be larger than the Pauli support, provided every Pauli index is in range. |
 | `cx_ladder` | `CXLadderLog` | `CXLadderLinear`, or another implementation of the `Ladder` protocol. |
 | `rz_method` | `rz` | Any compatible `(qubit, angle) -> None` guppy function, including an RUS $R_Z$ construction. |
@@ -181,9 +181,9 @@ choice changes the complete Trotter step consistently.
 
 | Builder | Input Hamiltonian or schedule | Result |
 | --- | --- | --- |
-| `trotter_first_order` | `zqp.RealTermSum` | One forward pass through the non-identity terms. |
-| `cntrl_trotter_first_order` | `zqp.RealTermSum` | Controlled forward pass; retains identity terms as relative phases. |
-| `trotter_higher_order` | `zqp.RealTermSum` and even `order >= 2` | Symmetric Suzuki formula; higher orders recursively reduce product-formula error. |
+| `trotter_first_order` | `zqo.RealTermSum` | One forward pass through the non-identity terms. |
+| `cntrl_trotter_first_order` | `zqo.RealTermSum` | Controlled forward pass; retains identity terms as relative phases. |
+| `trotter_higher_order` | `zqo.RealTermSum` and even `order >= 2` | Symmetric Suzuki formula; higher orders recursively reduce product-formula error. |
 | `cntrl_trotter_higher_order` | Same inputs plus controlled rotation methods | Controlled symmetric Suzuki formula. |
 | `trotter_from_sequence` | Terms and `(term_index, time_factor)` pairs | Custom ordering, repeated terms, and signed time factors. |
 

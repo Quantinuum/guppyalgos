@@ -8,7 +8,7 @@ from math import sqrt
 from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.std.builtins import array, comptime
 from guppylang.std.quantum import discard_array, h, qubit, s, x
@@ -112,7 +112,7 @@ def test_pauli_observable_expectation_print_terms_formats_sorted_table() -> None
 
 def test_estimate_pauli_observable_expectation_from_binary_samples() -> None:
     """A weighted real term sum should propagate term expectations and variance."""
-    hamiltonian = zqp.RealTermSum.from_str("(0.5, Z0), (-0.25, X1), (0.125, I0)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(0.5, Z0), (-0.25, X1), (0.125, I0)", 2)
     estimate = estimate_pauli_observable_expectation_from_binary_samples(
         hamiltonian,
         {
@@ -135,7 +135,7 @@ def test_estimate_pauli_observable_expectation_from_binary_samples() -> None:
 
 def test_binary_observable_estimate_handles_four_qubit_multi_body_terms() -> None:
     """Use sparse supports for multi-body terms on a four-qubit register."""
-    hamiltonian = zqp.RealTermSum.from_str(
+    hamiltonian = zqo.RealTermSum.from_str(
         "(0.5, Z0 Z2), (-0.25, X1 Y3), (0.125, X0 Y1 Z2), (0.2, I0)",
         4,
     )
@@ -158,7 +158,7 @@ def test_binary_observable_estimate_handles_four_qubit_multi_body_terms() -> Non
 
 def test_estimate_pauli_observable_expectation_from_binary_samples_one_term() -> None:
     """A single Pauli term should reduce to the corresponding binary estimate."""
-    hamiltonian = zqp.RealTermSum.from_str("(0.5, Z0)", 1)
+    hamiltonian = zqo.RealTermSum.from_str("(0.5, Z0)", 1)
     estimate = estimate_pauli_observable_expectation_from_binary_samples(
         hamiltonian,
         {"Z0": [False, False, True]},
@@ -174,7 +174,7 @@ def test_estimate_pauli_observable_expectation_from_binary_samples_one_term() ->
 
 def test_estimate_pauli_observable_expectation_from_bitstrings() -> None:
     """Extract Pauli parities from full-register samples."""
-    hamiltonian = zqp.RealTermSum.from_str("(0.5, Z0), (-0.25, X1), (0.125, I0)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(0.5, Z0), (-0.25, X1), (0.125, I0)", 2)
     estimate = estimate_pauli_observable_expectation_from_bitstrings(
         hamiltonian,
         {
@@ -191,7 +191,7 @@ def test_estimate_pauli_observable_expectation_from_bitstrings() -> None:
 
 def test_bitstring_parities_handle_four_qubit_multi_body_terms() -> None:
     """Extract non-adjacent multi-body parities from full-register samples."""
-    hamiltonian = zqp.RealTermSum.from_str(
+    hamiltonian = zqo.RealTermSum.from_str(
         "(1.0, X0 Y2 Z3), (-0.5, Y0 X1 Z2)",
         4,
     )
@@ -219,7 +219,7 @@ def test_bitstring_parities_handle_four_qubit_multi_body_terms() -> None:
 
 def test_estimate_pauli_observable_expectation_from_bitstrings_histogram() -> None:
     """Reduce full-register histograms to parity histograms."""
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, Z0 Z1)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, Z0 Z1)", 2)
     estimate = estimate_pauli_observable_expectation_from_bitstrings(
         hamiltonian,
         {"Z0 Z1": Counter({(False, False): 2, (True, False): 1})},
@@ -231,7 +231,7 @@ def test_estimate_pauli_observable_expectation_from_bitstrings_histogram() -> No
 
 def test_bitstring_parity_histogram_handles_four_qubit_support() -> None:
     """Reduce histograms for sparse, non-adjacent support."""
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, Z0 Y2 X3)", 4)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, Z0 Y2 X3)", 4)
     estimate = estimate_pauli_observable_expectation_from_bitstrings(
         hamiltonian,
         {
@@ -251,7 +251,7 @@ def test_bitstring_parity_histogram_handles_four_qubit_support() -> None:
 
 def test_bitstring_parity_rejects_short_bitstring() -> None:
     """Reject bitstrings missing a qubit in the Pauli support."""
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, Z0 Z1)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, Z0 Z1)", 2)
 
     with pytest.raises(ValueError, match="does not contain selected index 1"):
         estimate_pauli_observable_expectation_from_bitstrings(
@@ -262,7 +262,7 @@ def test_bitstring_parity_rejects_short_bitstring() -> None:
 
 def test_bitstring_parity_rejects_short_bitstring_for_four_qubit_support() -> None:
     """Reject short bitstrings for high-index multi-body terms."""
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, X0 Y2 Z3)", 4)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, X0 Y2 Z3)", 4)
 
     with pytest.raises(ValueError, match="does not contain selected index 3"):
         estimate_pauli_observable_expectation_from_bitstrings(
@@ -273,7 +273,7 @@ def test_bitstring_parity_rejects_short_bitstring_for_four_qubit_support() -> No
 
 def test_estimate_pauli_observable_rejects_complex_operator() -> None:
     """Complex Pauli operators should be rejected explicitly."""
-    complex_operator = zqp.ComplexTermSum.from_str("(1j, Z0)", 1)
+    complex_operator = zqo.ComplexTermSum.from_str("(1j, Z0)", 1)
 
     with pytest.raises(TypeError, match="real coefficients"):
         estimate_pauli_observable_expectation_from_binary_samples(
@@ -284,7 +284,7 @@ def test_estimate_pauli_observable_rejects_complex_operator() -> None:
 
 def test_estimate_pauli_observable_expectation_skips_zero_coeff_terms() -> None:
     """Zero-coefficient terms should not require sample data."""
-    hamiltonian = zqp.RealTermSum.from_str("(0.5, Z0), (0.0, X1), (0.125, I0)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(0.5, Z0), (0.0, X1), (0.125, I0)", 2)
     estimate = estimate_pauli_observable_expectation_from_binary_samples(
         hamiltonian,
         {
@@ -302,7 +302,7 @@ def test_estimate_pauli_observable_expectation_skips_zero_coeff_terms() -> None:
 
 def test_binary_observable_estimate_skips_zero_coeff_four_qubit_term() -> None:
     """Zero-coefficient multi-body terms need no samples."""
-    hamiltonian = zqp.RealTermSum.from_str(
+    hamiltonian = zqo.RealTermSum.from_str(
         "(0.5, Z0 Z2), (0.0, X1 Y3), (0.125, I0)",
         4,
     )
@@ -317,7 +317,7 @@ def test_binary_observable_estimate_skips_zero_coeff_four_qubit_term() -> None:
 
 def test_make_hadamard_test_pauli_identity_measures_zero() -> None:
     """The identity Pauli should leave the ancilla in ``|0>``."""
-    pauli_string = zqp.String.from_str("I0", 1)
+    pauli_string = zqo.String.from_str("I0", 1)
     hadamard_test_pauli = make_hadamard_test_pauli(pauli_string, 1)
 
     @guppy
@@ -335,7 +335,7 @@ def test_make_hadamard_test_pauli_identity_measures_zero() -> None:
 
 def test_make_hadamard_test_pauli_z_kickback_measures_one() -> None:
     """A ``Z`` Pauli on ``|1>`` should kick back a ``1`` ancilla outcome."""
-    pauli_string = zqp.String.from_str("Z0", 1)
+    pauli_string = zqo.String.from_str("Z0", 1)
     hadamard_test_pauli = make_hadamard_test_pauli(pauli_string, 1)
 
     @guppy
@@ -354,7 +354,7 @@ def test_make_hadamard_test_pauli_z_kickback_measures_one() -> None:
 
 def test_make_direct_measure_pauli_simple_measures_system_bitstring() -> None:
     """Measure a non-adjacent four-qubit X/Y/Z term in its eigenstate."""
-    pauli_string = zqp.String.from_str("X0 Y2 Z3", 4)
+    pauli_string = zqo.String.from_str("X0 Y2 Z3", 4)
     direct_measure = make_direct_measure_pauli_simple(pauli_string, 4)
 
     @guppy
