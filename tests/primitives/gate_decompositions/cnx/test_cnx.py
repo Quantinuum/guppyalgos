@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from guppylang.decorator import guppy
 from guppylang.defs import GuppyFunctionDefinition
-from guppylang.std.builtins import array, nat, control, dagger
+from guppylang.std.builtins import array, control, dagger, nat
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import discard, discard_array, h, qubit
 from selene_sim import Quest
