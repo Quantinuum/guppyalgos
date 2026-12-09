@@ -45,6 +45,29 @@ def get_dicke_state(n, k):
     return state
 
 
+def get_dicke_unitary(n: int, k: int) -> np.ndarray:
+    """Build the Dicke preparation matrix from basis-state splits."""
+    basis = np.arange(2**n)
+    flip_mask = ((1 << k) - 1) << (n - k)
+    expected = np.eye(2**n, dtype=complex)[:, basis ^ flip_mask]
+
+    for width in range(n, 1, -1):
+        leading_bit = 1 << (width - 1)
+        for offset in range(1, min(k, width - 1) + 1):
+            target_bit = leading_bit >> offset
+            required_bits = leading_bit
+            if offset > 1:
+                required_bits |= target_bit << 1
+            first_rows = basis[(basis & (required_bits | target_bit)) == required_bits]
+            retained = offset / width
+            cosine, sine = np.sqrt(retained), np.sqrt(1 - retained)
+            rotation = np.array([[cosine, -sine], [sine, cosine]])
+            for first in first_rows:
+                pair = [first, first ^ (leading_bit | target_bit)]
+                expected[pair] = rotation @ expected[pair]
+    return expected
+
+
 @pytest.mark.parametrize("n_qubits", [4, 5, 6, 7, 8])
 @pytest.mark.parametrize("k", [0, 1, 2, 3, 4])
 @no_type_check
@@ -63,26 +86,18 @@ def test_dicke_state_statevector(n_qubits: int, k: int) -> None:
     assert_allclose_ignorephase(simulated, expected)
 
 
+@pytest.mark.parametrize(("n_qubits", "k"), [(3, 0), (3, 1), (3, 2), (4, 2), (4, 4)])
 @no_type_check
-def test_dicke_modifiers() -> None:
-    """Check the full three-qubit operation, including both kinds of split."""
+def test_dicke_modifiers(n_qubits: int, k: int) -> None:
+    """Check the full operation and its modifiers for several split schedules."""
 
     @guppy(unitary=True)
-    def prepare(qs: array[qubit, 3]) -> None:
-        dicke_nk(qs, 2)
+    def prepare(qs: array[qubit, n_qubits]) -> None:
+        dicke_nk(qs, k)
 
-    # Flip the first two bits, then rotate pairs of basis states in each
-    # split. The squared amplitude retained by each split is l / m.
-    expected = np.eye(8, dtype=complex)[:, np.arange(8) ^ 0b110]
-    for first, second, retained in (
-        (0b100, 0b010, 1 / 3),
-        (0b101, 0b011, 1 / 3),
-        (0b110, 0b011, 2 / 3),
-        (0b010, 0b001, 1 / 2),
-        (0b110, 0b101, 1 / 2),
-    ):
-        c, s = np.sqrt(retained), np.sqrt(1 - retained)
-        pair = [first, second]
-        expected[pair] = np.array([[c, -s], [s, c]]) @ expected[pair]
-
-    assert_unitary_modifiers(prepare, 3, expected_unitary=expected, n_extra_qubits=2)
+    assert_unitary_modifiers(
+        prepare,
+        n_qubits,
+        expected_unitary=get_dicke_unitary(n_qubits, k),
+        n_extra_qubits=2,
+    )
