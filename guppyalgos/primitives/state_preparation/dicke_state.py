@@ -1,4 +1,4 @@
-"""Dicke State Preparation."""
+"""Dicke state preparation."""
 
 from typing import no_type_check
 
@@ -10,7 +10,7 @@ from guppylang.std.quantum import angle, crz, cx, qubit, rx, x
 from guppyalgos.primitives.gate_decompositions.cnx.ccu import ccry_toffoli
 
 
-@guppy
+@guppy.comptime(unitary=True)
 @no_type_check
 def dicke_nk[n: nat](qs: array[qubit, n], k: int @ comptime) -> None:
     """Prepare a Dicke state on a given register for k excitations.
@@ -33,17 +33,19 @@ def dicke_nk[n: nat](qs: array[qubit, n], k: int @ comptime) -> None:
     u_nk(qs, k)
 
 
-@guppy.comptime
+@guppy.comptime(unitary=True)
 @no_type_check
 def u_nk[n: nat](qs: array[qubit, n], k: int @ comptime) -> None:
     """Apply the unitary U_nk."""
+    if k == 0:
+        return
     for j in range(n, k, -1):
         scs_m_t(qs, j, k)
     for j in range(k, 1, -1):
         scs_m_t(qs, j, j - 1)
 
 
-@guppy.comptime
+@guppy.comptime(unitary=True)
 @no_type_check
 def scs_m_t[n: nat](qs: array[qubit, n], m: int @ comptime, t: int @ comptime) -> None:
     """Apply a Split and Cyclic Shift."""
