@@ -154,7 +154,7 @@ def test_alias_sampling_inverse(
 
 def test_alias_workspace_is_not_clean_after_select() -> None:
     """UNPREPARE after SELECT can leave alias workspace entangled."""
-    import zixy.qubit.pauli as zqp
+    import zixy.qubit.operator as zqo
 
     from guppyalgos.algorithms.block_encoding.lcu import (
         LCUData,
@@ -162,7 +162,7 @@ def test_alias_workspace_is_not_clean_after_select() -> None:
     )
 
     data = LCUData.from_hamiltonian(
-        zqp.RealTermSum.from_str(
+        zqo.RealTermSum.from_str(
             "(0.25, Z0), (-0.125, X1), (0.125, Y0 Y1), (0.125, Z0 X1), "
             "(0.125, X0), (0.125, Z1), (0.0625, X0 Z1), (-0.0625, Z0 Z1)",
             2,

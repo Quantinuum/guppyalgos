@@ -12,7 +12,7 @@ from guppylang.std.debug import state_output
 from guppylang.std.quantum import crz, discard_array, h, qubit, rz
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.primitives.pauli.pauli_exp import cntrl_pauli_exp
 from guppyalgos.primitives.subroutines.ladders import (
@@ -46,7 +46,7 @@ REPRESENTATIVE_CONTROLLED_4Q_STRINGS = [
 
 
 def cntrl_pauli_exp_test_fn(
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     n_state_qubits: int,
     cx_ladder: type[Ladder],
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None],
@@ -102,7 +102,7 @@ def test_cntrl_pauli_exp_single_qubit_z0_matches_crz_phase_kickback() -> None:
     """Check the one-qubit ``Z0`` gadget matches the canonical Hadamard kickback."""
     phi = 0.33
     theta = -2 * phi
-    pauli_string = zqp.String.from_str("Z0", 1)
+    pauli_string = zqo.String.from_str("Z0", 1)
     pauli_g = cntrl_pauli_exp(pauli_string, 1, CXLadderLog, crz)
 
     @guppy
@@ -151,7 +151,7 @@ def test_cntrl_pauli_exp_single_qubit_z0_matches_crz_phase_kickback() -> None:
 def test_cntrl_pauli_exp_identity_phase() -> None:
     """Check the all-identity controlled exponential kicks back the right phase."""
     theta = 0.7
-    pauli_string = zqp.String.from_str("I0", 1)
+    pauli_string = zqo.String.from_str("I0", 1)
     pauli_g = cntrl_pauli_exp(pauli_string, 1, CXLadderLog, crz)
 
     @guppy
@@ -182,7 +182,7 @@ def test_cntrl_pauli_exp_identity_phase() -> None:
 def test_cntrl_pauli_exp_identity_phase_custom_rz() -> None:
     """Check the identity case uses the optional ``rz_method`` implementation."""
     theta = 0.7
-    pauli_string = zqp.String.from_str("I0", 1)
+    pauli_string = zqo.String.from_str("I0", 1)
 
     @guppy
     def custom_rz(q: qubit, theta: angle) -> None:
@@ -234,7 +234,7 @@ def test_cntrl_pauli_exp_2q(
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None],
 ) -> None:
     """Test 2-qubit controlled Pauli exponentials over various Pauli strings."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     cntrl_pauli_exp_test_fn(
         pauli_string, n_state_qubits, cx_ladder, controlled_rz_method
     )
@@ -257,7 +257,7 @@ def test_cntrl_pauli_exp_3q(
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None],
 ) -> None:
     """Test 3-qubit controlled Pauli exponentials over various Pauli strings."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     cntrl_pauli_exp_test_fn(
         pauli_string, n_state_qubits, cx_ladder, controlled_rz_method
     )
@@ -280,7 +280,7 @@ def test_cntrl_pauli_exp_4q(
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None],
 ) -> None:
     """Test 4-qubit controlled Pauli exponentials over various Pauli strings."""
-    pauli_string = zqp.String.from_str(p_str, n_state_qubits)
+    pauli_string = zqo.String.from_str(p_str, n_state_qubits)
     cntrl_pauli_exp_test_fn(
         pauli_string, n_state_qubits, cx_ladder, controlled_rz_method
     )

@@ -694,7 +694,7 @@ requires-dist = [
     { name = "sphinx-math-dollar", marker = "extra == 'dev-dependencies'", specifier = ">=1.2.1" },
     { name = "sphinxcontrib-tikz", marker = "extra == 'dev-dependencies'", specifier = ">=0.4.20" },
     { name = "ty", marker = "extra == 'dev-dependencies'", specifier = "==0.0.72" },
-    { name = "zixy", specifier = ">=0.3.1" },
+    { name = "zixy", specifier = ">=0.5.0rc3" },
 ]
 provides-extras = ["dev-dependencies", "numba"]
 
@@ -3319,7 +3319,7 @@ wheels = [
 
 [[package]]
 name = "zixy"
-version = "0.4.0rc1"
+version = "0.5.0rc3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
@@ -3328,19 +3328,20 @@ dependencies = [
     { name = "sympy" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0b/9b/9509ba1694e4eb336c8a7274fa972eda575805c8e05b5517b8bb6501cb0b/zixy-0.4.0rc1.tar.gz", hash = "sha256:8989196db590d64b817ec3f5a00d2fe9da5a059cd3a618576d0a60036aeb3b57", size = 589762, upload-time = "2026-08-24T15:23:03.283Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/e8/7471bdd6f89e39bdb7bc1ef924cfbfe8b31f272f89513331c6909c38cc0c/zixy-0.5.0rc3.tar.gz", hash = "sha256:73ff953b2c384deb57a8b047276335d1704f3bb5c5b67ad64f4f292f4edafb44", size = 679417, upload-time = "2026-12-09T13:23:15.171Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/f7/edef9d059e09473256f4ec2e7b6f9f5f13d17c580ab0ae89b9d7d8b83cd4/zixy-0.4.0rc1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:86f561d7554e5df28524e8a0ffd7d14c976a2313c750bef60c6ac534d264d4df", size = 1495575, upload-time = "2026-08-24T15:22:39.086Z" },
-    { url = "https://files.pythonhosted.org/packages/ea/10/c4dce7df7fa13aa69f8dd4e8d8ad4004c2b1b8693f41e80dc9138b7d0e2c/zixy-0.4.0rc1-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:5c11aeb050ce9dca5a65888243382739fc73c4a5523e92d4d187da13323c8b46", size = 1626289, upload-time = "2026-08-24T15:22:40.87Z" },
-    { url = "https://files.pythonhosted.org/packages/68/79/5828c439de62a29a5b64f0681c9fc067f14bfc7c1e5d4b58fbad7e9b1f5d/zixy-0.4.0rc1-cp310-abi3-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:77b9b2c3d8748151c8250eb5b7689cd1c0d6e774a1bc13c260ff97a003cc6549", size = 1567760, upload-time = "2026-08-24T15:22:42.511Z" },
-    { url = "https://files.pythonhosted.org/packages/ae/a6/e6db29f4c65b8576fa03856a8065934411f72760477d093b047728631c65/zixy-0.4.0rc1-cp310-abi3-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:ea3e6aab8d884726fc4ffff751eb1a2c99f7ad37934270c0fa3f1ea044eee124", size = 1885482, upload-time = "2026-08-24T15:22:44.151Z" },
-    { url = "https://files.pythonhosted.org/packages/d0/b6/2c916f049b07ba6a5fc892fbe4bf2520d17b07159406189f772c459752ad/zixy-0.4.0rc1-cp310-abi3-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:2a9c4dbce144e1803610fbcf78ba2f5ec943827f560f39da0dbf703b34d92fd1", size = 1698409, upload-time = "2026-08-24T15:22:45.982Z" },
-    { url = "https://files.pythonhosted.org/packages/84/db/14762a85c521cc70439328192668a9d4411689c2dd921f5a9a7a25c5bc64/zixy-0.4.0rc1-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:7faa2c2d47cfd826f635bbae087a4ff4fdf4479c90c54c71c50cd1c8d2abb5b3", size = 1629663, upload-time = "2026-08-24T15:22:48.07Z" },
-    { url = "https://files.pythonhosted.org/packages/9c/5f/9993cb862a750d644bc0cf8bf031db4c0f2be5266a804390b2b3027d0a86/zixy-0.4.0rc1-cp310-abi3-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:42347bf3f4ea5b44372e601d2db738fab485585f7e52331dde5defa2e4d32e5b", size = 1727396, upload-time = "2026-08-24T15:22:50.428Z" },
-    { url = "https://files.pythonhosted.org/packages/1d/f9/f61ce27d547ddab5775f0843fce7ff34ef52e4e8c22a1b447af425702f61/zixy-0.4.0rc1-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:43add562033636117cbe5c99a5be6b8a9062c3478b519ccf9f52d32e9efa52b6", size = 1804001, upload-time = "2026-08-24T15:22:52.328Z" },
-    { url = "https://files.pythonhosted.org/packages/2d/0a/d1010ba09c10c1cb82951f02adb41fc141c53740b862adf7261b9ea6e0c7/zixy-0.4.0rc1-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:e7e1cc7d0ce66e95c3415cf61885a9b5e869f4397c5525d96d1070516e8c3f3d", size = 1844551, upload-time = "2026-08-24T15:22:53.933Z" },
-    { url = "https://files.pythonhosted.org/packages/c2/56/9915eddb4265c7c921890d051ed15ddc807e0f283e8503605477687bed97/zixy-0.4.0rc1-cp310-abi3-musllinux_1_2_i686.whl", hash = "sha256:4376bfb096e48b5f84ec8afd915ce4e394f2a38218bc0436404c12b169eaeed0", size = 1871562, upload-time = "2026-08-24T15:22:55.801Z" },
-    { url = "https://files.pythonhosted.org/packages/9c/80/ef9fe5f3ea91dbffd2aeb8bcbe2f135a6bd82afd9c24a8664bfc3d5440b9/zixy-0.4.0rc1-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:c6d980de2e7524c2d8f1a89845aa6dfb57d02530fa0b3aa3b65966cfa2063970", size = 1888063, upload-time = "2026-08-24T15:22:58.018Z" },
-    { url = "https://files.pythonhosted.org/packages/23/d7/0876c4940b9b67fabc7cf79d1deb6d297af2ff893cc7edf67531e59744f5/zixy-0.4.0rc1-cp310-abi3-win32.whl", hash = "sha256:41da7338a86ccc0ce3c0cccf3a982c1cae61f9978f238a3adf88b2748163594c", size = 1239854, upload-time = "2026-08-24T15:23:00.211Z" },
-    { url = "https://files.pythonhosted.org/packages/fe/4f/adb35da12f2c211144c4ccc30581386a8e2f6e2c8dc79ff7513fd66d54ce/zixy-0.4.0rc1-cp310-abi3-win_amd64.whl", hash = "sha256:3c1913e1a25d70e249ff11b5d21a2eddd89141490eca8e8517a947dc3c5e59fd", size = 1360960, upload-time = "2026-08-24T15:23:01.751Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/91/6c9237796634ec56b9a42dffc9fbaed9ff184f6ab72ffc865122875adccf/zixy-0.5.0rc3-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:659c37298d8bfe412bdd46d5dac9917c1cfb68aaca20da105f018ccfd5628222", size = 1619747, upload-time = "2026-12-09T13:22:50.59Z" },
+    { url = "https://files.pythonhosted.org/packages/01/2c/c068d38acbfba2701ea4ebebb25ce0f0bc566f7498f118271d7355f20ed2/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:d2dcc4cc02d98d707944534cdd8a7f48443a74898dcbc115f7115736a5e38d27", size = 1807536, upload-time = "2026-12-09T13:22:52.469Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/85/eacda171333e52ff29cfab7c21d088fb6e15f0a2884029f184b39d747e00/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_armv7l.whl", hash = "sha256:c8e4629d08bf692884dc8b02ccaee24506110ab38b748c03ccd0c31517cec6c6", size = 1748034, upload-time = "2026-12-09T13:22:54.546Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/97/3a7db75eda5657866db391c3be8815836b9c40f2bfbe638d4ea60e88e5a3/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_i686.whl", hash = "sha256:bed4e9d762a7885a70045bae666f36ce4e3963dc9b109e3d9017625e11462c83", size = 1910924, upload-time = "2026-12-09T13:22:56.389Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/44/8c0775f028937f9cb7947311225231ee174177b48a7b11c41b51a284ebba/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:261d81dc05ddf8d28475f643650497b3967b4fbb0781d8cee1bd4c8afc9dc42d", size = 2073920, upload-time = "2026-12-09T13:22:58.024Z" },
+    { url = "https://files.pythonhosted.org/packages/78/0c/4c8141414914b60f31f4a88c5b6c1cb56b3537be2afd47e698c3d5261963/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_s390x.whl", hash = "sha256:48f0c93ff830a067378ba8c11c96d9716b52d7f1a711b5137569a3f7ae334dae", size = 1892113, upload-time = "2026-12-09T13:22:59.587Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/0f/af4cc76300394b885c248951b2d58bf313fefef92a88e9ed2a2a10a5871c/zixy-0.5.0rc3-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:3e67c5dd1b857cdf7d2cafa1db4e3d88d4021d697ac9e36f34ff2f4ac31b9363", size = 1806562, upload-time = "2026-12-09T13:23:01.564Z" },
+    { url = "https://files.pythonhosted.org/packages/67/47/5b5bd66c6ef70a1ed9e097773df199ffca55130e6f4d06189d81f1ad9272/zixy-0.5.0rc3-cp312-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:ee09dc6da2d04b79631df55c00370c0f80cfca93450c000e56311350771b05ca", size = 1985536, upload-time = "2026-12-09T13:23:03.423Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/01/dea7af01021f524dc2fd72c6664a7ae7a1fc24a91255e150257ad9854944/zixy-0.5.0rc3-cp312-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:97bf8a311f91d5111a21cd4bb773b728e08864770b5ced757825430d4eca7f43", size = 2021854, upload-time = "2026-12-09T13:23:05.062Z" },
+    { url = "https://files.pythonhosted.org/packages/82/19/0cb682f6f7c45513740eb54b2ff2fd38d1ac3f2a3ff0d27803630801059c/zixy-0.5.0rc3-cp312-abi3-musllinux_1_2_i686.whl", hash = "sha256:a2dd7a1e7e5b31133f4f6f4f92c722caff14bc70947bce847e3f69360742aa53", size = 2050160, upload-time = "2026-12-09T13:23:07.133Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/f1/ec04a515563a4940594a02f6053dc9a7a96786f9f1973ede727e99f3a516/zixy-0.5.0rc3-cp312-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:8243472410f46e85f1b47d7ada6f7a5eda911de9d6d7f60730d40d216d17a6bd", size = 2070575, upload-time = "2026-12-09T13:23:08.788Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/1a/1576e8721ded5da83e5c99a9560f83eaae6c4f864e767f1faf16cb90f8c1/zixy-0.5.0rc3-cp312-abi3-pyemscripten_2025_0_wasm32.whl", hash = "sha256:7174e0920058a1f261f08fd9dc5f02c4a0637a1b92eb5fc57c2ea1dc87517df3", size = 1006851, upload-time = "2026-12-09T13:23:10.51Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/84/0fe911acd0d8c7561354f15a0a1f69281b7ed9766269cf93e9982e4d7e60/zixy-0.5.0rc3-cp312-abi3-win32.whl", hash = "sha256:24875a59b93eb332b9df885a4d6cac20e2392ccc7e7c127b9d1aa9e5d8c2570b", size = 1374336, upload-time = "2026-12-09T13:23:12.128Z" },
+    { url = "https://files.pythonhosted.org/packages/94/32/36861e54bf4af10ec5e1aeb1f0941754812ecdd6fa79e0811e21c45b8c2b/zixy-0.5.0rc3-cp312-abi3-win_amd64.whl", hash = "sha256:5c60f1914d85286ed6d962e2ea146f34ca4af169f2f5d03692f1d1e01b8b8148", size = 1514870, upload-time = "2026-12-09T13:23:13.678Z" },
 ]

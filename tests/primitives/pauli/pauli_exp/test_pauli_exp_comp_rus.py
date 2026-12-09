@@ -12,7 +12,7 @@ import pytest
 
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 
 from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
@@ -33,7 +33,7 @@ from typing import no_type_check
 
 
 def pauli_exp_test_fn(
-    paulis: zqp.String, n_state_qubits: int, cx_ladder: type[Ladder]
+    paulis: zqo.String, n_state_qubits: int, cx_ladder: type[Ladder]
 ) -> None:
     """Test the pauli exponential comparator rz implementation."""
     epsilon = 0.001
@@ -90,5 +90,5 @@ def test_pauli_exp_2q(
     cx_ladder: type[Ladder],
 ) -> None:
     """Test 2-qubit pauli exponentials over various pauli strings and methods."""
-    paulis = zqp.String.from_str(p_str, n_state_qubits)
+    paulis = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(paulis, n_state_qubits, cx_ladder)

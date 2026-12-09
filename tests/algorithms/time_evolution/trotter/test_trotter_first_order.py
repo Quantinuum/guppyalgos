@@ -9,7 +9,7 @@ from guppyalgos.utils import trotter_step_matrix
 from guppylang.std.quantum import qubit
 import pytest
 from pytest_lazy_fixtures import lf as lazy_fixture
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 
 from typing import no_type_check
@@ -23,7 +23,7 @@ from typing import no_type_check
 )
 @pytest.mark.parametrize("provide_n_state_qubits", [True, False])
 def test_trotter_step_first_order(
-    ham_op: zqp.RealTermSum, provide_n_state_qubits: bool
+    ham_op: zqo.RealTermSum, provide_n_state_qubits: bool
 ) -> None:
     """Test single first-order Trotter step against expected unitary.
 

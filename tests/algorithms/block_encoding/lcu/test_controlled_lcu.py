@@ -3,7 +3,7 @@
 from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, nat
@@ -27,7 +27,7 @@ dagger = object()
 
 
 def _assert_cntrl_lcu_encodes_hamiltonian[n_prep_q: nat, n_state_q: nat](
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     data: LCUData,
     prepare: GuppyFunctionDefinition[[array[qubit, n_prep_q]], None],
     cntrl_select: GuppyFunctionDefinition[
@@ -77,7 +77,7 @@ def _assert_cntrl_lcu_encodes_hamiltonian[n_prep_q: nat, n_state_q: nat](
     ],
 )
 def test_cntrl_lcu_single_cntrl_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
 ) -> None:
     r"""Test both control branches and their relative phase for two-term LCU.
 
@@ -102,7 +102,7 @@ def test_cntrl_lcu_single_cntrl_select(
     ],
 )
 def test_cntrl_lcu_unary_iteration_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
 ) -> None:
     """Test controlled unary-iteration LCU for three and four terms."""
     data = LCUData.from_hamiltonian(ham_op)
@@ -120,7 +120,7 @@ def test_cntrl_lcu_unary_iteration_select(
 
 
 def test_cntrl_lcu_unary_iteration_select_custom_and_ops(
-    ham_2q_mixedreal_0: zqp.RealTermSum,
+    ham_2q_mixedreal_0: zqo.RealTermSum,
 ) -> None:
     """Test controlled unary-iteration SELECT with temporary AND operations."""
     data = LCUData.from_hamiltonian(ham_2q_mixedreal_0)

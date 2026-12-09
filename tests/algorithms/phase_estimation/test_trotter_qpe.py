@@ -10,7 +10,7 @@ import pytest
 from guppylang.defs import GuppyFunctionDefinition
 from hugr.qsystem.result import QsysResult
 from pytest_lazy_fixtures import lf as lazy_fixture
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from selene_sim import Quest
 
 from guppyalgos.algorithms.time_evolution.trotter import cntrl_trotter_first_order
@@ -66,7 +66,7 @@ def test_trotter_qpe_rz_toy_model_exact_numerics(
     # For H = 0.5 * Z, choosing t = -4 phi makes the controlled Trotter step
     # implement the same single-eigenphase kickback used in the exact Rz tests.
     time_step = -4 * phi
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0)")
     controlled_step = cntrl_trotter_first_order(ham_op, 1)
     ground_phase = phi % 2
     excited_phase = (-phi) % 2
@@ -137,7 +137,7 @@ def test_trotter_qpe_rz_toy_model_exact_numerics(
 
 def _assert_trotter_qpe_resolves_trotterized_phase(
     n_ancilla: int,
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     prepared_state: NDArray[np.complex128],
     state_preparation: Any,
@@ -185,7 +185,7 @@ def _assert_trotter_qpe_resolves_trotterized_phase(
 @pytest.mark.parametrize("n_ancilla", [3, 4])
 def test_trotter_qpe_commuting_comp_basis_examples(
     n_ancilla: int,
-    ham_commuting_comp_basis_fixture: tuple[zqp.RealTermSum, float],
+    ham_commuting_comp_basis_fixture: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check QPE resolves Trotter phases for computational-basis eigenstates.
 
@@ -216,7 +216,7 @@ def test_trotter_qpe_commuting_comp_basis_examples(
 )
 def test_trotter_qpe_noncommuting_one_qubit_examples(
     n_ancilla: int,
-    ham_op_time_step: tuple[zqp.RealTermSum, float],
+    ham_op_time_step: tuple[zqo.RealTermSum, float],
 ) -> None:
     """Check QPE resolves Trotter phases for real one-qubit ground states."""
     ham_op, time_step = ham_op_time_step

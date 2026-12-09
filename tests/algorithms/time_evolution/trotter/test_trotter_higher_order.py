@@ -11,7 +11,7 @@ from guppylang.std.quantum import discard_array, h, qubit
 import numpy as np
 import pytest
 from scipy.linalg import expm
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.algorithms.time_evolution.trotter import (
     cntrl_trotter_higher_order,
@@ -28,13 +28,11 @@ from guppyalgos.testing import (
 
 
 def _sequence_matrix(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     order: int,
 ) -> np.ndarray:
-    terms: list[zqp.RealTerm] = list(  # ty: ignore[invalid-assignment]
-        ham_op.to_terms()
-    )
+    terms = list(ham_op)
     terms = [term for term in terms if not term.string.is_identity()]
     unitary = np.eye(2 ** len(ham_op.qubits), dtype=np.complex128)
 
@@ -46,7 +44,7 @@ def _sequence_matrix(
 
 
 def _higher_order_unitary(
-    ham_op: zqp.RealTermSum, order: int, time_step: float
+    ham_op: zqo.RealTermSum, order: int, time_step: float
 ) -> np.ndarray:
     """Return a one-qubit higher-order Trotter unitary for a fixed time step."""
     trotter_step = trotter_higher_order(ham_op, 1, order)
@@ -62,7 +60,7 @@ def _higher_order_unitary(
 @pytest.mark.parametrize("order", [2, 4])
 def test_higher_order_trotter_matches_suzuki_formula(order: int) -> None:
     """Check generated circuits against the corresponding matrix recursion."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
     time_step = 0.3
     n_state_qubits = 1
     trotter_step = trotter_higher_order(ham_op, n_state_qubits, order)
@@ -86,7 +84,7 @@ def test_higher_order_trotter_converges_to_exact_unitary(
     order: int, expected_local_order: int
 ) -> None:
     """Check local error scaling against the exact matrix exponential."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
     hamiltonian_matrix = ham_op.to_sparse_matrix(True).toarray()
     time_steps = [0.2, 0.1]
     errors = []
@@ -124,7 +122,7 @@ def test_fourth_order_recursion_uses_suzuki_coefficient() -> None:
 @pytest.mark.parametrize("order", [0, 1, 3, 5, 2.0, True])
 def test_higher_order_trotter_rejects_invalid_order(order: object) -> None:
     """Only even integer orders greater than or equal to two are supported."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0)")
 
     with pytest.raises(ValueError, match="even integer"):
         trotter_higher_order(ham_op, 1, order)
@@ -132,7 +130,7 @@ def test_higher_order_trotter_rejects_invalid_order(order: object) -> None:
 
 def test_higher_order_trotter_omits_identity_only_hamiltonian() -> None:
     """An uncontrolled identity Hamiltonian produces a no-op up to global phase."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, I0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, I0)")
     trotter_step = trotter_higher_order(ham_op, 1, 4)
 
     @guppy
@@ -146,7 +144,7 @@ def test_higher_order_trotter_omits_identity_only_hamiltonian() -> None:
 
 def test_cntrl_higher_order_trotter_blocks_match_formula() -> None:
     """Check inactive, off-diagonal, and active blocks of a fourth-order step."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
     time_step = 0.3
     order = 4
     controlled_step = cntrl_trotter_higher_order(ham_op, 1, order)
@@ -177,7 +175,7 @@ def test_cntrl_higher_order_trotter_retains_identity_phase() -> None:
     """Check identity terms kick back their phase onto the control branch."""
     coefficient = 0.5
     time_step = 0.7
-    ham_op = zqp.RealTermSum.from_str(f"({coefficient}, I0)")
+    ham_op = zqo.RealTermSum.from_str(f"({coefficient}, I0)")
     controlled_step = cntrl_trotter_higher_order(ham_op, 1, 4)
 
     @guppy
@@ -201,7 +199,7 @@ def test_cntrl_higher_order_trotter_retains_identity_phase() -> None:
 @pytest.mark.parametrize("order", [1, 3, True])
 def test_cntrl_higher_order_trotter_rejects_invalid_order(order: object) -> None:
     """The controlled factory enforces the same even-order contract."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0)")
 
     with pytest.raises(ValueError, match="even integer"):
         cntrl_trotter_higher_order(ham_op, 1, order)

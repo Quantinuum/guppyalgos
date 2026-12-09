@@ -21,7 +21,7 @@ from guppylang.std.quantum import (
 )
 from guppyalgos.utils.guppy.gates import transversal, transversal2
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.utils import qarray
 from guppyalgos.primitives.pauli import pauli_to_z_basis
@@ -122,7 +122,7 @@ def _append_bool_array[n: nat, m: nat](
 
 
 def pauli_exp_depth1[n_state_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     n_qubits: int,
     rz_method: GuppyFunctionDefinition[[qubit, angle], None] = rz,
 ) -> GuppyFunctionDefinition[[array[qubit, n_state_q], angle], None]:
@@ -133,7 +133,7 @@ def pauli_exp_depth1[n_state_q: nat](
     ancillae, a parity-conditioned phase, and feed-forward Z corrections.
 
     Args:
-        pauli_string (rqp.String): zixy string to exponentiate.
+        pauli_string (zqo.String): zixy string to exponentiate.
         n_qubits: total register size.
         rz_method (GuppyFunctionDefinition): single-qubit phase method used for
             the terminal phase rotation.
@@ -152,7 +152,7 @@ def pauli_exp_depth1[n_state_q: nat](
         pauli_string=pauli_string, size=n_qubits, dagger=True
     )
 
-    id_indices = [i for i in range(n_qubits) if pauli_string[i] == zqp.I]
+    id_indices = [i for i in range(n_qubits) if pauli_string[i] == zqo.I]
 
     if len(id_indices) > 0:
 

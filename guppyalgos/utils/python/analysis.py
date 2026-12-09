@@ -11,7 +11,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from scipy.linalg import expm
 
 from .trotter import (
@@ -23,7 +23,7 @@ from .binary import fixed_point_to_float
 
 
 def analyze_qubit_pauli_operator(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     prepared_state: NDArray[np.complex128] | None = None,
     little_endian: bool = True,

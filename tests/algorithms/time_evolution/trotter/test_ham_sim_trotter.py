@@ -17,7 +17,7 @@ from guppyalgos.algorithms.time_evolution.trotter import ham_sim_trotter
 from numpy.linalg import matrix_power
 import numpy as np
 from scipy.linalg import expm
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 
 from typing import no_type_check
@@ -32,7 +32,7 @@ from typing import no_type_check
         lazy_fixture("ham_2q_posreal_4"),
     ],
 )
-def test_ham_sim_trotter_first_order(ham_op: zqp.RealTermSum) -> None:
+def test_ham_sim_trotter_first_order(ham_op: zqo.RealTermSum) -> None:
     """Test full Hamiltonian simulation using first-order Trotterization.
 
     The test constructs a full Hamiltonian simulation function by applying multiple
@@ -75,7 +75,7 @@ def test_ham_sim_trotter_first_order(ham_op: zqp.RealTermSum) -> None:
 
 def test_ham_sim_trotter_higher_order_matches_exact_evolution() -> None:
     """Check that ham_sim_trotter composes a higher-order Trotter step."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+    ham_op = zqo.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
     n_state_qubits = 1
     n_steps = 4
     time_step = 0.05

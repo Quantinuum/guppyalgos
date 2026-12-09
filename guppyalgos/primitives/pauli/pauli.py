@@ -1,6 +1,6 @@
 """Pauli utils for interfacing with zixy."""
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from typing import no_type_check
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
@@ -12,12 +12,12 @@ from guppyalgos.utils.guppy.gates import apply_phase
 
 
 def pauli_to_gate[n_q: nat](
-    pauli_string: zqp.String, size: int
+    pauli_string: zqo.String, size: int
 ) -> GuppyFunctionDefinition[array[qubit, n_q], None]:
     """Produce a guppy function to apply a zixy String.
 
     Args:
-        pauli_string (zqp.String): zixy string for the Pauli to be applied
+        pauli_string (zqo.String): zixy string for the Pauli to be applied
         size (int): size of the register to apply the Pauli on
 
     Returns:
@@ -32,18 +32,18 @@ def pauli_to_gate[n_q: nat](
             if idx >= size:
                 raise ValueError("Pauli index out of register index range")
             match p:
-                case zqp.X:
+                case zqo.X:
                     x(q[idx])
-                case zqp.Y:
+                case zqo.Y:
                     y(q[idx])
-                case zqp.Z:
+                case zqo.Z:
                     z(q[idx])
 
     return pauli_gate
 
 
 def pauli_to_cntrl_gate[n_q: nat](
-    pauli_string: zqp.String, size: int, phase: float = 0.0
+    pauli_string: zqo.String, size: int, phase: float = 0.0
 ) -> GuppyFunctionDefinition[[qubit, array[qubit, n_q]], None]:
     r"""Produce a Guppy function for :math:`e^{i\pi\phi}P` under one control.
 
@@ -69,11 +69,11 @@ def pauli_to_cntrl_gate[n_q: nat](
             if idx >= size:
                 raise ValueError("Pauli index out of register index range")
             match p:
-                case zqp.X:
+                case zqo.X:
                     cx(c, q[idx])
-                case zqp.Y:
+                case zqo.Y:
                     cy(c, q[idx])
-                case zqp.Z:
+                case zqo.Z:
                     cz(c, q[idx])
         apply_phase(c, angle(phase))
 
@@ -81,7 +81,7 @@ def pauli_to_cntrl_gate[n_q: nat](
 
 
 def pauli_to_z_basis[n_q: nat](
-    pauli_string: zqp.String, size: int, dagger: bool = False
+    pauli_string: zqo.String, size: int, dagger: bool = False
 ) -> GuppyFunctionDefinition[array[qubit, n_q], None]:
     """Produce a guppy function to change basis to/from Z-basis for a zixy String.
 
@@ -90,7 +90,7 @@ def pauli_to_z_basis[n_q: nat](
     of basis surrounding a Pauli operation.
 
     Args:
-        pauli_string (zqp.String): zixy string for the Pauli to change basis for
+        pauli_string (zqo.String): zixy string for the Pauli to change basis for
         size (int): size of the register to apply the basis change on
         dagger (bool): whether to return the dagger operation (i.e. from Z-basis to
             Pauli basis). Default False (i.e. from Pauli basis to Z-basis).
@@ -108,9 +108,9 @@ def pauli_to_z_basis[n_q: nat](
             if idx >= size:
                 raise ValueError("Pauli index out of register index range")
             match p:
-                case zqp.X:
+                case zqo.X:
                     h(q[idx])
-                case zqp.Y:
+                case zqo.Y:
                     if not dagger:
                         sdg(q[idx])
                         h(q[idx])

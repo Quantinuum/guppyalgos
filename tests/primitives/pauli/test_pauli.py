@@ -1,8 +1,7 @@
 """Tests for pauli utils."""
 
 import numpy as np
-from collections.abc import Iterable
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -20,13 +19,13 @@ from guppyalgos.testing import (
 )
 
 
-from typing import cast, no_type_check
+from typing import no_type_check
 
 
 def test_pauli_to_gate() -> None:
     """Test pauli_to__gate produces the same effect as manual."""
     inp_string = "X0 X1 X3, X1 Y2 Z3, X3, Y2 Z3"
-    pl = cast(Iterable[zqp.String], zqp.Strings.from_str(inp_string, 4))
+    pl = zqo.Strings.from_str(inp_string, 4)
 
     @guppy
     @no_type_check
@@ -84,7 +83,7 @@ def test_pauli_to_gate() -> None:
 def test_pauli_to_cntrl_gate() -> None:
     """Test pauli_to_cntrl_gate produces the same effect as manual."""
     inp_string = "X0 X1 X3, X1 Y2 Z3, X3, Y2 Z3"
-    pl = cast(Iterable[zqp.String], zqp.Strings.from_str(inp_string, 4))
+    pl = zqo.Strings.from_str(inp_string, 4)
 
     @guppy
     @no_type_check
@@ -160,7 +159,7 @@ def test_pauli_to_cntrl_gate_applies_phase_once() -> None:
     """Apply one coefficient phase to a controlled Pauli string."""
     coefficient_phase = 0.37
     controlled_pauli = pauli_to_cntrl_gate(
-        zqp.String.from_str("X0 Z1", 2), 2, coefficient_phase
+        zqo.String.from_str("X0 Z1", 2), 2, coefficient_phase
     )
 
     @guppy

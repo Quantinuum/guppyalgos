@@ -8,7 +8,7 @@ from typing import no_type_check
 
 import numpy as np
 from numpy.typing import NDArray
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -30,7 +30,7 @@ class LCUData:
     n_state_qubits: int
     n_terms: int
     n_prep_qubits: int
-    pauli_strings: list[zqp.String]
+    pauli_strings: list[zqo.String]
     coeffs: list[float | complex]
     coefficient_phases: list[float]
     l1_norm: float
@@ -43,20 +43,17 @@ class LCUData:
     @classmethod
     def from_hamiltonian(
         cls,
-        ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+        ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     ) -> LCUData:
         """Build classical data for LCU oracles."""
-        terms = list(ham_op.to_terms())
+        terms = list(ham_op)
         coeffs = [term.coeff for term in terms]
 
         return cls(
             n_state_qubits=len(ham_op.qubits),
             n_terms=len(terms),
             n_prep_qubits=ceil(log2(len(terms))),
-            pauli_strings=[
-                term.string  # ty: ignore[unresolved-attribute]
-                for term in terms
-            ],
+            pauli_strings=[term.string for term in terms],
             coeffs=coeffs,
             coefficient_phases=[float(np.angle(coeff) / np.pi) for coeff in coeffs],
             l1_norm=sum(abs(coeff) for coeff in coeffs),
@@ -77,7 +74,7 @@ def select_with_cntrl_paulis[n_state_q: nat](
         directly on :math:`|1\rangle`. No ancilla qubit is required.
 
     Args:
-        pauli_strings_le: List of zqp.String in little-endian order.
+        pauli_strings_le: List of zqo.String in little-endian order.
         coefficient_phases: Coefficient phases in half-turns.
         n_state_qubits: Number of qubits in the state register.
         n_terms: Number of Hamiltonian terms.
@@ -115,7 +112,7 @@ def select_with_cntrl_paulis[n_state_q: nat](
 
 
 def get_doubly_cntrl_paulis[n_state_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     size: int,
     phase: float = 0.0,
 ) -> GuppyFunctionDefinition[[qubit, qubit, array[qubit, n_state_q]], None]:
@@ -150,13 +147,13 @@ def get_doubly_cntrl_paulis[n_state_q: nat](
     def doubly_cntrl_paulis(ctrl0: qubit, ctrl1: qubit, q: array[qubit, size]) -> None:
         for idx, p in pauli_string.get_dict().items():
             match p:
-                case zqp.X:
+                case zqo.X:
                     toffoli(ctrl0, ctrl1, q[idx])
-                case zqp.Z:
+                case zqo.Z:
                     h(q[idx])
                     toffoli(ctrl0, ctrl1, q[idx])
                     h(q[idx])
-                case zqp.Y:
+                case zqo.Y:
                     # CCY = S · CCX · S† on target
                     sdg(q[idx])
                     toffoli(ctrl0, ctrl1, q[idx])
@@ -181,7 +178,7 @@ def select_with_doubly_cntrl_paulis[n_state_q: nat](
     and restores the PREPARE register. No ancilla qubit is required.
 
     Args:
-        pauli_strings_le: List of zqp.String in little-endian order.
+        pauli_strings_le: List of zqo.String in little-endian order.
         coefficient_phases: Coefficient phases in half-turns.
         n_state_qubits: Number of qubits in the state register.
         n_terms: Number of Hamiltonian terms.

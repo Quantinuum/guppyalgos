@@ -10,7 +10,7 @@ from scipy.linalg import svd
 from sympy.core.expr import Expr
 from numpy.typing import NDArray
 from collections.abc import Sequence
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from pytest_lazy_fixtures import lf as lazy_fixture
 
@@ -169,22 +169,22 @@ def sin_20() -> QSVTTestData:
 
 
 def _get_conj_ham(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
-) -> zqp.ComplexTermSum:
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
+) -> zqo.ComplexTermSum:
     """Return the adjoint Hamiltonian by conjugating its coefficients."""
     terms = (
-        zqp.ComplexTerm.from_cmpnt_coeff(
-            term.string,  # ty: ignore[unresolved-attribute]
-            complex(np.conj(term.coeff)),
+        zqo.ComplexTerm.from_string(
+            term.string,
+            term.coeff.conjugate(),
         )
-        for term in ham_op.to_terms()
+        for term in ham_op
     )
-    return zqp.ComplexTermSum.from_iterable(terms, ham_op.qubits)
+    return zqo.ComplexTermSum.from_iterable(terms, ham_op.qubits)
 
 
 def _test_qsvt_given_lcu[n_prep_q: nat, n_state_q: nat](
     data: LCUData,
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     matrix_function_data: QSVTTestData,
     prepare: GuppyFunctionDefinition[[array[qubit, n_prep_q]], None],
     select: GuppyFunctionDefinition[
@@ -251,7 +251,7 @@ def _test_qsvt_given_lcu[n_prep_q: nat, n_state_q: nat](
     "matrix_function_data", [lazy_fixture("sin_20"), lazy_fixture("cos_19")]
 )
 def test_qsvt(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     matrix_function_data: QSVTTestData,
 ) -> None:
     """Test QSVT guppy implementation against scipy QSVT implementation."""
@@ -289,7 +289,7 @@ def test_qsvt(
     "matrix_function_data", [lazy_fixture("sin_20"), lazy_fixture("cos_19")]
 )
 def test_qsvt_unary_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     matrix_function_data: QSVTTestData,
 ) -> None:
     """Test QSVT guppy against scipy QSVT implementation using unary select."""

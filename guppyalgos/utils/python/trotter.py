@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from numpy.typing import NDArray
 import numpy as np
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from scipy.linalg import expm
 
 
 def trotter_step_matrix(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     little_endian: bool = True,
 ) -> NDArray[np.complex128]:
@@ -32,9 +32,7 @@ def trotter_step_matrix(
     n_qubits = len(ham_op.qubits)
     trotter_step = np.eye(2**n_qubits, dtype=np.complex128)
 
-    ham_terms: list[zqp.RealTerm] = list(ham_op.to_terms())  # ty: ignore[invalid-assignment]
-
-    for term in ham_terms:
+    for term in ham_op:
         if term.string.is_identity():
             trotter_step = (
                 np.exp(-1j * (0.5 * np.pi * time_step) * term.coeff) * trotter_step
@@ -49,7 +47,7 @@ def trotter_step_matrix(
 
 
 def trotterized_eigenphases(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     little_endian: bool = True,
 ) -> tuple[NDArray[np.float64], NDArray[np.complex128]]:
@@ -76,7 +74,7 @@ def trotterized_eigenphases(
 
 
 def dominant_trotterized_eigenphase(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     time_step: float,
     prepared_state: NDArray[np.complex128],
     little_endian: bool = True,

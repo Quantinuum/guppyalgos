@@ -4,7 +4,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.emulator import EmulatorResult
@@ -212,7 +212,7 @@ def test_qubitized_qpe_off_grid_phases() -> None:
         lazy_fixture("ham_3q_negreal_0"),
     ],
 )
-def test_qubitized_qpe_unary_iteration_select(ham_op: zqp.RealTermSum) -> None:
+def test_qubitized_qpe_unary_iteration_select(ham_op: zqo.RealTermSum) -> None:
     """Resolve eigenphases for Hamiltonians requiring unary-iteration SELECT."""
     n_phase_qubits = 4
     n_shots = 50

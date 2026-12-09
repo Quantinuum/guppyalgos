@@ -28,9 +28,9 @@ def ham_sim_trotter[n_state_q: nat](
 
         from guppyalgos.algorithms.time_evolution.trotter import ham_sim_trotter
         from guppyalgos.algorithms.time_evolution.trotter import trotter_first_order
-        import zixy.qubit.pauli as zqp
+        import zixy.qubit.operator as zqo
 
-        ham_op = zqp.RealTermSum.from_str(
+        ham_op = zqo.RealTermSum.from_str(
         "(-0.5, Z0 X1), (-0.1, X0 Z1), (-0.2, Y0 Y1), (-0.3, X0 X1)"
         )
         time_step = 0.1

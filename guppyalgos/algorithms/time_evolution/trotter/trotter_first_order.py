@@ -6,7 +6,7 @@ from guppylang.std.angles import angle
 from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import crz, qubit, rz
 from guppylang.defs import GuppyFunctionDefinition
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 from guppyalgos.algorithms.time_evolution.trotter.trotter_sequence import (
@@ -16,7 +16,7 @@ from guppyalgos.algorithms.time_evolution.trotter.trotter_sequence import (
 
 
 def trotter_first_order[n_state_q: nat](
-    hamiltonian: zqp.RealTermSum,
+    hamiltonian: zqo.RealTermSum,
     n_state_qubits: int | None = None,
     cx_ladder: type[Ladder] = CXLadderLog,
     rz_method: GuppyFunctionDefinition[[qubit, angle], None] = rz,
@@ -41,13 +41,13 @@ def trotter_first_order[n_state_q: nat](
     .. code-block:: python3
 
         from guppyalgos.algorithms.time_evolution.trotter import trotter_first_order
-        import zixy.qubit.pauli as zqp
+        import zixy.qubit.operator as zqo
         n_state_qubits = 4
-        hamiltonian = zqp.RealTermSum.from_str("(-0.5, Z0 X1), (-0.1, X0 Z1)")
+        hamiltonian = zqo.RealTermSum.from_str("(-0.5, Z0 X1), (-0.1, X0 Z1)")
         trotter_step = trotter_first_order(hamiltonian, n_state_qubits)
 
     Args:
-        hamiltonian (zqp.RealTermSum): The Hamiltonian to simulate, represented as a
+        hamiltonian (zqo.RealTermSum): The Hamiltonian to simulate, represented as a
         sum of Pauli operators.
         n_state_qubits (int): The number of qubits in the quantum state register.
         cx_ladder (Ladder): CX ladder implementing Ladder protocol.
@@ -60,7 +60,7 @@ def trotter_first_order[n_state_q: nat](
     strip_identity = True  # guppy does not have global phase yet
     n_qubits = len(hamiltonian.qubits) if n_state_qubits is None else n_state_qubits
 
-    ham_terms: list[zqp.RealTerm] = list(hamiltonian.to_terms())  # ty: ignore[invalid-assignment]
+    ham_terms = list(hamiltonian)
 
     if strip_identity:
         ham_terms = [term for term in ham_terms if not term.string.is_identity()]
@@ -70,7 +70,7 @@ def trotter_first_order[n_state_q: nat](
 
 
 def cntrl_trotter_first_order[n_state_q: nat](
-    hamiltonian: zqp.RealTermSum,
+    hamiltonian: zqo.RealTermSum,
     n_state_qubits: int | None = None,
     cx_ladder: type[Ladder] = CXLadderLog,
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None] = crz,
@@ -84,7 +84,7 @@ def cntrl_trotter_first_order[n_state_q: nat](
     the all-identity case reducing to a control-only phase.
 
     Args:
-        hamiltonian (zqp.RealTermSum): The Hamiltonian to simulate, represented as a
+        hamiltonian (zqo.RealTermSum): The Hamiltonian to simulate, represented as a
             sum of Pauli operators.
         n_state_qubits (int): The number of qubits in the quantum state register.
         cx_ladder (Ladder): CX ladder, implements Ladder protocol.
@@ -98,7 +98,7 @@ def cntrl_trotter_first_order[n_state_q: nat](
         A Guppy function implementing the controlled Trotter step.
 
     """
-    ham_terms: list[zqp.RealTerm] = list(hamiltonian.to_terms())  # ty: ignore[invalid-assignment]
+    ham_terms = list(hamiltonian)
     n_qubits = len(hamiltonian.qubits) if n_state_qubits is None else n_state_qubits
     sequence = [(i, 1.0) for i in range(len(ham_terms))]
     return cntrl_trotter_from_sequence(

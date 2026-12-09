@@ -10,14 +10,14 @@ from guppylang.std.quantum import qubit, rz, crz
 from guppyalgos.primitives.pauli import pauli_to_z_basis
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from typing import no_type_check
 
 from guppylang.defs import GuppyFunctionDefinition
 
 
 def pauli_exp[n_state_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     n_qubits: int,
     cx_ladder: type[Ladder] = CXLadderLog,
     rz_method: GuppyFunctionDefinition[[qubit, angle], None] = rz,
@@ -46,9 +46,9 @@ def pauli_exp[n_state_q: nat](
         from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
         from guppylang.std.quantum import rz, qubit
         from guppyalgos.primitives.subroutines.ladders import LinearCXLadder
-        import zixy.qubit.pauli as zqp
+        import zixy.qubit.operator as zqo
         n_state_qubits = 4
-        pauli_string = zqp.String.from_str("Z0 X1 Y2 Z3", n_state_qubits)
+        pauli_string = zqo.String.from_str("Z0 X1 Y2 Z3", n_state_qubits)
         cx_ladder_method = LinearCXLadder
         rz_method = rz
         pauli_gadget = pauli_exp(
@@ -57,7 +57,7 @@ def pauli_exp[n_state_q: nat](
 
 
     Args:
-        pauli_string (zqp.String): zixy String representing the Pauli to be
+        pauli_string (zqo.String): zixy String representing the Pauli to be
             exponentiated
         n_qubits: number of qubits in the register to apply the Pauli exponential on
         cx_ladder (Ladder): CXLadder method to use for the CX ladder
@@ -99,7 +99,7 @@ def pauli_exp[n_state_q: nat](
 
 
 def cntrl_pauli_exp[n_state_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     n_qubits: int,
     cx_ladder: type[Ladder] = CXLadderLog,
     controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None] = crz,
@@ -127,7 +127,7 @@ def cntrl_pauli_exp[n_state_q: nat](
     dedicated phase primitive is available.
 
     Args:
-        pauli_string (zqp.String): zixy String representing the Pauli to be
+        pauli_string (zqo.String): zixy String representing the Pauli to be
             exponentiated
         n_qubits: number of qubits in the register to apply the Pauli exponential on
         cx_ladder (Ladder): CX ladder, implements Ladder protocol.

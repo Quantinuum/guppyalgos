@@ -6,7 +6,7 @@ from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
 from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import crz, qubit, rz
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 from guppyalgos.algorithms.time_evolution.trotter.trotter_sequence import (
@@ -48,7 +48,7 @@ def suzuki_sequence(n_terms: int, order: int) -> list[tuple[int, float]]:
 
 
 def trotter_higher_order[n_state_q: nat](
-    hamiltonian: zqp.RealTermSum,
+    hamiltonian: zqo.RealTermSum,
     n_state_qubits: int,
     order: int,
     cx_ladder: type[Ladder] = CXLadderLog,
@@ -93,9 +93,7 @@ def trotter_higher_order[n_state_q: nat](
     if not isinstance(order, int) or isinstance(order, bool):
         raise ValueError("Suzuki--Trotter order must be an even integer of at least 2")
 
-    ham_terms: list[zqp.RealTerm] = list(  # ty: ignore[invalid-assignment]
-        hamiltonian.to_terms()
-    )
+    ham_terms = list(hamiltonian)
     ham_terms = [term for term in ham_terms if not term.string.is_identity()]
     sequence = suzuki_sequence(len(ham_terms), order)
     return trotter_from_sequence(
@@ -104,7 +102,7 @@ def trotter_higher_order[n_state_q: nat](
 
 
 def cntrl_trotter_higher_order[n_state_q: nat](
-    hamiltonian: zqp.RealTermSum,
+    hamiltonian: zqo.RealTermSum,
     n_state_qubits: int,
     order: int,
     cx_ladder: type[Ladder] = CXLadderLog,
@@ -133,9 +131,7 @@ def cntrl_trotter_higher_order[n_state_q: nat](
         ValueError: If ``order`` is not an even integer of at least 2.
 
     """
-    ham_terms: list[zqp.RealTerm] = list(  # ty: ignore[invalid-assignment]
-        hamiltonian.to_terms()
-    )
+    ham_terms = list(hamiltonian)
     sequence = suzuki_sequence(len(ham_terms), order)
     return cntrl_trotter_from_sequence(
         ham_terms,
