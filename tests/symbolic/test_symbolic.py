@@ -68,9 +68,6 @@ from guppyalgos.primitives.arithmetic.incrementer.incrementer_cca import (
     required_clean_ancillas,
 )
 from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer import (
-    cntrl_linear_depth_decrementer,
-    cntrl_linear_depth_incrementer,
-    linear_depth_decrementer,
     linear_depth_incrementer,
 )
 from guppyalgos.primitives.gate_decompositions.and_op import (
@@ -238,6 +235,50 @@ def partial_comparator[n: nat](
     discard(ancilla)
 
 
+@guppy(unitary=True)
+@no_type_check
+def daggered_linear_depth_incrementer[n: nat](q: array[qubit, n]) -> None:
+    """Decrement the full register using the incrementer's dagger."""
+    with dagger:
+        linear_depth_incrementer(q)
+
+
+@guppy
+@no_type_check
+def controlled_linear_depth_incrementer[n: nat](c: qubit, q: array[qubit, n]) -> None:
+    """Increment the full register under one control."""
+    with control(c):
+        linear_depth_incrementer(q)
+
+
+@guppy
+@no_type_check
+def daggered_cntrl_linear_depth_incrementer[n: nat](
+    c: qubit, q: array[qubit, n]
+) -> None:
+    """Decrement the full register under a control using the incrementer's dagger."""
+    with control(c), dagger:
+        linear_depth_incrementer(q)
+
+
+@guppy(unitary=True)
+@no_type_check
+def daggered_linear_depth_incrementer_bounded[n: nat](q: array[qubit, n]) -> None:
+    """Decrement the active low bits using the bounded incrementer's dagger."""
+    with dagger:
+        linear_depth_incrementer(q, n)
+
+
+@guppy
+@no_type_check
+def daggered_cntrl_linear_depth_incrementer_bounded[n: nat](
+    c: qubit, q: array[qubit, n]
+) -> None:
+    """Decrement the active low bits under a control using the incrementer's dagger."""
+    with control(c), dagger:
+        linear_depth_incrementer(q, n)
+
+
 def with_size_as_max_value(incrementer):
     """Return ``incrementer`` with its register's size as the bound on its value."""
 
@@ -245,17 +286,17 @@ def with_size_as_max_value(incrementer):
         incrementer(q, n)
 
     f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
+    return guppy(unitary=True)(f)
 
 
-def cntrl_with_size_as_max_value(incrementer):
-    """Return ``with_size_as_max_value`` for a controlled incrementer."""
-
-    def f[n: nat](c: qubit, q: array[qubit, n]) -> None:
-        incrementer(c, q, n)
-
-    f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
+@guppy
+@no_type_check
+def controlled_linear_depth_incrementer_bounded[n: nat](
+    c: qubit, q: array[qubit, n]
+) -> None:
+    """Increment the active low bits under one control."""
+    with control(c):
+        linear_depth_incrementer(q, n)
 
 
 @guppy
@@ -632,12 +673,20 @@ CASES: list[tuple] = [
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
-    (linear_depth_incrementer, "n", inc, SIZES, (), lambda n: max(n - 2, 0)),
+    (linear_depth_incrementer, "n", inc, SIZES, (), lambda n: max(n - 2, 0), 2),
     (cca_incrementer, "n", inc, SIZES, (), required_clean_ancillas),
-    (linear_depth_decrementer, "n", dec, SIZES, (), lambda n: max(n - 2, 0)),
+    (
+        daggered_linear_depth_incrementer,
+        "n",
+        dec,
+        SIZES,
+        (),
+        lambda n: max(n - 2, 0),
+        2,
+    ),
     (cca_decrementer, "n", dec, SIZES, (), required_clean_ancillas),
     (
-        cntrl_linear_depth_incrementer,
+        controlled_linear_depth_incrementer,
         "qn",
         with_control(inc),
         SIZES,
@@ -653,7 +702,7 @@ CASES: list[tuple] = [
         lambda n: required_clean_ancillas(n + 1) + 1 if n > 2 else 0,
     ),
     (
-        cntrl_linear_depth_decrementer,
+        daggered_cntrl_linear_depth_incrementer,
         "qn",
         with_control(dec),
         SIZES,
@@ -675,17 +724,19 @@ CASES: list[tuple] = [
         SIZES,
         (),
         None,
+        2,
     ),
     (
-        with_size_as_max_value(linear_depth_decrementer),
+        daggered_linear_depth_incrementer_bounded,
         "n",
         on_low_bits(dec),
         SIZES,
         (),
         None,
+        2,
     ),
     (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_incrementer),
+        controlled_linear_depth_incrementer_bounded,
         "qn",
         on_low_bits(with_control(inc)),
         SIZES,
@@ -693,7 +744,7 @@ CASES: list[tuple] = [
         None,
     ),
     (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_decrementer),
+        daggered_cntrl_linear_depth_incrementer_bounded,
         "qn",
         on_low_bits(with_control(dec)),
         SIZES,

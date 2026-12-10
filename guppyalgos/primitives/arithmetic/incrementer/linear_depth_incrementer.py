@@ -10,6 +10,7 @@ from guppyalgos.primitives.gate_decompositions.and_op import (
     temp_and_compute,
     temp_and_uncompute,
 )
+from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 
 
 @guppy
@@ -97,6 +98,26 @@ class linear_depth_incrementer_1:  # noqa: D101
         for i in range(n_q):
             x(q[i])
 
+    @guppy
+    @no_type_check
+    def controlled[n_q: nat, n_ctrls: nat](
+        q: array[qubit, n_q], ctrls: array[qubit, n_ctrls]
+    ) -> None:
+        """Increment the full register when all controls are set."""
+        _multi_controlled_linear_depth_incrementer(q, _get_max_value(n_q), ctrls)
+
+    @guppy
+    @no_type_check
+    def ctrl_daggered[n_q: nat, n_ctrls: nat](
+        q: array[qubit, n_q], ctrls: array[qubit, n_ctrls]
+    ) -> None:
+        """Decrement the full register when all controls are set."""
+        for i in range(n_q):
+            x(q[i])
+        _multi_controlled_linear_depth_incrementer(q, _get_max_value(n_q), ctrls)
+        for i in range(n_q):
+            x(q[i])
+
 
 @guppy.unitary
 class linear_depth_incrementer_2:  # noqa: D101
@@ -117,6 +138,27 @@ class linear_depth_incrementer_2:  # noqa: D101
         for i in range(active_bits):
             x(q[i])
 
+    @guppy
+    @no_type_check
+    def controlled[n_q: nat, n_ctrls: nat](
+        q: array[qubit, n_q], max_value: int, ctrls: array[qubit, n_ctrls]
+    ) -> None:
+        """Increment the active low bits when all controls are set."""
+        _multi_controlled_linear_depth_incrementer(q, max_value, ctrls)
+
+    @guppy
+    @no_type_check
+    def ctrl_daggered[n_q: nat, n_ctrls: nat](
+        q: array[qubit, n_q], max_value: int, ctrls: array[qubit, n_ctrls]
+    ) -> None:
+        """Decrement the active low bits when all controls are set."""
+        active_bits = _compute_active_bits(max_value, n_q)
+        for i in range(active_bits):
+            x(q[i])
+        _multi_controlled_linear_depth_incrementer(q, max_value, ctrls)
+        for i in range(active_bits):
+            x(q[i])
+
 
 @guppy.overload(linear_depth_incrementer_1, linear_depth_incrementer_2)
 def linear_depth_incrementer() -> None:
@@ -126,15 +168,7 @@ def linear_depth_incrementer() -> None:
 
 @guppy
 @no_type_check
-def _cntrl_linear_depth_incrementer_1[n_q: nat](
-    control: qubit, q: array[qubit, n_q]
-) -> None:
-    _cntrl_linear_depth_incrementer_2(control, q, _get_max_value(n_q))
-
-
-@guppy
-@no_type_check
-def _cntrl_linear_depth_incrementer_2[n_q: nat](
+def _cntrl_linear_depth_incrementer[n_q: nat](
     control: qubit, q: array[qubit, n_q], max_value: int
 ) -> None:
     active_bits = _compute_active_bits(max_value, n_q)
@@ -151,50 +185,19 @@ def _cntrl_linear_depth_incrementer_2[n_q: nat](
     cx(control, q[0])
 
 
-@guppy.unitary
-class cntrl_linear_depth_incrementer_1:  # noqa: D101
-    @guppy
-    @no_type_check
-    def __call__[n_q: nat](control: qubit, q: array[qubit, n_q]) -> None:
-        """Increment the full register when `control` is set."""
-        _cntrl_linear_depth_incrementer_1(control, q)
-
-    @guppy
-    @no_type_check
-    def daggered[n_q: nat](control: qubit, q: array[qubit, n_q]) -> None:
-        """Decrement the full register when `control` is set."""
-        for i in range(n_q):
-            x(q[i])
-        _cntrl_linear_depth_incrementer_1(control, q)
-        for i in range(n_q):
-            x(q[i])
-
-
-@guppy.unitary
-class cntrl_linear_depth_incrementer_2:  # noqa: D101
-    @guppy
-    @no_type_check
-    def __call__[n_q: nat](
-        control: qubit, q: array[qubit, n_q], max_value: int
-    ) -> None:
-        """Increment the active low bits when `control` is set."""
-        _cntrl_linear_depth_incrementer_2(control, q, max_value)
-
-    @guppy
-    @no_type_check
-    def daggered[n_q: nat](
-        control: qubit, q: array[qubit, n_q], max_value: int
-    ) -> None:
-        """Decrement the active low bits when `control` is set."""
-        active_bits = _compute_active_bits(max_value, n_q)
-        for i in range(active_bits):
-            x(q[i])
-        _cntrl_linear_depth_incrementer_2(control, q, max_value)
-        for i in range(active_bits):
-            x(q[i])
-
-
-@guppy.overload(cntrl_linear_depth_incrementer_1, cntrl_linear_depth_incrementer_2)
-def cntrl_linear_depth_incrementer() -> None:
-    """Support controlled incrementer calls with or without `max_value`."""
-    ...
+@guppy
+@no_type_check
+def _multi_controlled_linear_depth_incrementer[n_q: nat, n_ctrls: nat](
+    q: array[qubit, n_q], max_value: int, ctrls: array[qubit, n_ctrls]
+) -> None:
+    """Reuse the single-control incrementer with the conjunction of the controls."""
+    if n_ctrls == 0:
+        _linear_depth_incrementer_2(q, max_value)
+    elif n_ctrls == 1:
+        _cntrl_linear_depth_incrementer(ctrls[0], q, max_value)
+    else:
+        combined = qubit()
+        cnx(ctrls, combined)
+        _cntrl_linear_depth_incrementer(combined, q, max_value)
+        cnx(ctrls, combined)
+        discard(combined)
