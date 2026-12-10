@@ -23,7 +23,6 @@ from guppyalgos.primitives.subroutines.ladders.toffoli_ladder import (
     ToffoliLadderLog,
     log_toffoli_ladder_num_ancilla,
     toffoli_ladder_log_ascending_dagger_with_cca,
-    log_toffoli_ladder_num_ancilla,
 )
 
 
