@@ -18,9 +18,10 @@ from typing import no_type_check
 from guppylang import guppy
 from guppylang.std.builtins import array, comptime, dagger, nat, panic
 from guppylang.std.quantum import cx, discard_array, qubit, toffoli, x
+
 from guppyalgos.primitives.gate_decompositions.and_op import temp_and
-from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 from guppyalgos.primitives.gate_decompositions.cnx.cnu import MultiCntrlFunction
+from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 from guppyalgos.utils import qarray
 
 

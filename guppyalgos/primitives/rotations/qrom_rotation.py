@@ -1,13 +1,14 @@
 """Generic QROM compute -> rotate -> uncompute helper."""
 
 from __future__ import annotations
+
 from typing import no_type_check
 
 from guppylang import guppy
 from guppylang.std.builtins import Function
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def qrom_identity[IndexRegs, TargetRegs](
     index_regs: IndexRegs,

@@ -20,6 +20,8 @@ outcomes. These checks help catch errors that output bit counts alone can miss.
   and how likely are those outcomes?
 - **Measurement paths:** do retries and corrections work after both success and
   failure?
+- **Classical reversible circuits:** does my circuit compute the right output
+  on every input?
 
 ## Set up
 
@@ -217,6 +219,56 @@ results = (
 - For a real retry routine, also record and compare its final quantum state to
   check that the corrections implement the intended operation.
 
+## Check a classical reversible circuit on every input
+
+For a classical reversible circuit, built from gates such as X, CX and Toffoli,
+`verify` from `guppyalgos.testing.symbolic` checks every input instead. It runs
+the circuit with each qubit holding a boolean function of the input bits,
+stored as a binary decision diagram, and compares each output with a Python
+specification. Here it checks an 8-bit ripple-carry adder on all $2^{16}$
+inputs.
+
+```{code-cell} ipython3
+from guppyalgos.primitives.arithmetic import adder_ripple_cuccaro_mod
+from guppyalgos.testing.symbolic import verify
+
+
+@guppy
+def add_8(a: array[qubit, 8], b: array[qubit, 8]) -> None:
+    adder_ripple_cuccaro_mod(a, b)
+
+
+def add_mod(a, b):
+    return a, (a + b)[:8]
+
+
+verify(add_8, add_mod, ancillas=1)
+```
+
+- The specification gets the value of each argument before the circuit and
+  returns their values after it, as a tuple. A qubit comes as a `SymBit`, a
+  symbolic bit that stands for a boolean function of the input bits. An array
+  of qubits comes as a `SymInt`, a symbolic integer made of `SymBit`s, least
+  significant first. It works with `+`, `-`, `<`, `==` and slicing, and `a + b`
+  keeps the carry as an extra bit.
+- Combine bits with `&`, `|`, `^` and `~`, and choose between values with
+  `specs.if_else`. Python's `and`, `or`, `not` and `if` raise a `TypeError`.
+- The circuit can use X, CX, Toffoli, Z, CZ and CCZ gates, and the AND and
+  relative-phase CCCX gadgets of guppyalgos. It must bring every qubit it
+  allocates back to $|0\rangle$ before discarding it. `verify` raises an
+  `AssertionError` if it doesn't, or if an output is wrong, giving an input
+  where it is.
+- The circuit can also measure a qubit after an H gate, and branch on the
+  outcome with `if`.
+- `ancillas=1` also checks that the circuit holds at most one qubit at once
+  besides its arguments. Pass the names of the arguments that start in
+  $|0\rangle$, such as a clean carry, as `zero`.
+- `verify` needs a plain function with qubit arguments of concrete sizes, so
+  wrap any other function, such as a generic or comptime one, as `add_8` does.
+- `guppyalgos.testing.symbolic.specs` has helpers, such as `with_control` for
+  the controlled version of a specification, and the specifications of
+  guppyalgos circuits, such as `add`.
+
 ## Practical tips
 
 - **Start small:** an $n$-qubit state has $2^n$ amplitudes; its full matrix has
@@ -228,3 +280,5 @@ results = (
 See the {doc}`statevector testing notebook
 <examples/core_concepts/statevector_testing>` for more examples, including
 multiple projected registers, internal work qubits, and rotation retries.
+See the {doc}`symbolic verification notebook
+<examples/core_concepts/symbolic_verification>` for more examples of `verify`.

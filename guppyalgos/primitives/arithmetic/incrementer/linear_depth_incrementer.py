@@ -7,8 +7,8 @@ from guppylang.std.builtins import array, comptime, dagger, nat
 from guppylang.std.quantum import cx, discard, qubit, x
 
 from guppyalgos.primitives.gate_decompositions.and_op import temp_and
-from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 from guppyalgos.primitives.gate_decompositions.cnx.cnu import MultiCntrlFunctionParams
+from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 
 
 @guppy

@@ -9,7 +9,7 @@ from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.emulator import EmulatorResult
 from guppylang.std.angles import angle
-from guppylang.std.builtins import array, output, dagger
+from guppylang.std.builtins import array, dagger, output
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import (
     collect_measurements,
@@ -24,26 +24,25 @@ from guppylang.std.quantum import (
 from pytest_lazy_fixtures import lf as lazy_fixture
 from selene_sim import Quest
 
-from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
 from guppyalgos.algorithms.block_encoding.lcu import (
     LCUCntrl,
     LCUData,
     build_cntrl_unary_iteration_select,
 )
+from guppyalgos.algorithms.block_encoding.qubitization import QubitizationCntrl
 from guppyalgos.algorithms.phase_estimation import (
     QubitizationRegs,
-    qubitized_power_oracle,
     qpe,
 )
-from guppyalgos.algorithms.block_encoding.qubitization import QubitizationCntrl
-from guppyalgos.primitives.subroutines.reflection import ReflectionCntrl
 from guppyalgos.algorithms.state_preparation import multiplexor_prep
+from guppyalgos.primitives.gate_decompositions.cnx.cnx import cnx
+from guppyalgos.primitives.subroutines.reflection import ReflectionCntrl
 from guppyalgos.primitives.utilities.gates import transversal
-from guppyalgos.utils import qarray
 from guppyalgos.utils import (
     binary_fraction,
     phase_distance_mod_2,
     phase_to_energy_qubitized_qpe,
+    qarray,
 )
 
 
@@ -113,7 +112,8 @@ def build_qubitized_power_oracle() -> GuppyFunctionDefinition[
         regs: QubitizationRegs[1, array[qubit, 1]],
         power: int,
     ) -> None:
-        qubitized_power_oracle(control, regs, power, cntrl_walk)
+        for _ in range(power):
+            cntrl_walk(control, regs.prep, regs.target)
 
     return power_oracle
 
@@ -261,7 +261,8 @@ def test_qubitized_qpe_unary_iteration_select(ham_op: zqp.RealTermSum) -> None:
         ],
         power: int,
     ) -> None:
-        qubitized_power_oracle(control, regs, power, cntrl_walk)
+        for _ in range(power):
+            cntrl_walk(control, regs.prep, regs.target)
 
     @guppy
     @no_type_check
