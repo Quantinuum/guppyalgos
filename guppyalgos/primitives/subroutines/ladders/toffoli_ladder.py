@@ -8,10 +8,7 @@ from guppylang.std.array import frozenarray
 from guppylang.std.builtins import array, comptime, control, dagger, nat
 from guppylang.std.quantum import discard, qubit, toffoli
 
-from guppyalgos.primitives.gate_decompositions.and_op import (
-    temp_and_compute,
-    temp_and_uncompute,
-)
+from guppyalgos.primitives.gate_decompositions.and_op import temp_and
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import CNXPartialAndLadder
 from guppyalgos.primitives.measurement.utils import discard_array
 from guppyalgos.primitives.subroutines.ladders.ladder import LadderIndexing
@@ -256,9 +253,10 @@ def _toffoli_extra_ctrl[n_q: nat](
 ) -> None:
     """Apply a Toffoli with one extra control via a temporary AND."""
     t = qubit()
-    temp_and_compute(q[i], q[j], t)
+    temp_and(q[i], q[j], t)
     toffoli(ctrl, t, q[k])
-    temp_and_uncompute(q[i], q[j], t)
+    with dagger:
+        temp_and(q[i], q[j], t)
     discard(t)
 
 
@@ -380,13 +378,13 @@ def _labeled_toffoli_extra_ctrl[n_q: nat, n_a: nat](
 
     t = qubit()
     if ri == 0 and rj == 0:
-        temp_and_compute(q[i], q[j], t)
+        temp_and(q[i], q[j], t)
     elif ri == 0:
-        temp_and_compute(q[i], anc[j], t)
+        temp_and(q[i], anc[j], t)
     elif rj == 0:
-        temp_and_compute(anc[i], q[j], t)
+        temp_and(anc[i], q[j], t)
     else:
-        temp_and_compute(anc[i], anc[j], t)
+        temp_and(anc[i], anc[j], t)
 
     if rk == 0:
         toffoli(ctrl, t, q[k])
@@ -394,13 +392,17 @@ def _labeled_toffoli_extra_ctrl[n_q: nat, n_a: nat](
         toffoli(ctrl, t, anc[k])
 
     if ri == 0 and rj == 0:
-        temp_and_uncompute(q[i], q[j], t)
+        with dagger:
+            temp_and(q[i], q[j], t)
     elif ri == 0:
-        temp_and_uncompute(q[i], anc[j], t)
+        with dagger:
+            temp_and(q[i], anc[j], t)
     elif rj == 0:
-        temp_and_uncompute(anc[i], q[j], t)
+        with dagger:
+            temp_and(anc[i], q[j], t)
     else:
-        temp_and_uncompute(anc[i], anc[j], t)
+        with dagger:
+            temp_and(anc[i], anc[j], t)
     discard(t)
 
 
