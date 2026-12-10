@@ -9,12 +9,12 @@ from guppylang.std.builtins import array, output
 from guppylang.std.quantum import collect_measurements, measure, measure_array, qubit, x
 
 from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer import (
-    cntrl_linear_depth_decrementer,
     cntrl_linear_depth_incrementer,
-    linear_depth_decrementer,
     linear_depth_incrementer,
 )
 from guppyalgos.utils import qarray
+
+dagger = object()
 
 
 def _little_endian_bits(value: int, num_bits: int) -> list[bool]:
@@ -199,7 +199,8 @@ def test_linear_depth_decrementer_two_bits() -> None:
             if bits[i]:
                 x(q[i])
 
-        linear_depth_decrementer(q)
+        with dagger:
+            linear_depth_incrementer(q)
         output("out", collect_measurements(measure_array(q)))
 
     # Compile once; reuse the program for every classical input below.
@@ -225,7 +226,8 @@ def test_linear_depth_decrementer_five_bits() -> None:
             if bits[i]:
                 x(q[i])
 
-        linear_depth_decrementer(q)
+        with dagger:
+            linear_depth_incrementer(q)
         output("out", collect_measurements(measure_array(q)))
 
     # Compile once; reuse the program for every classical input below.
@@ -250,7 +252,8 @@ def test_linear_depth_decrementer_bounded_width() -> None:
             if bits[i]:
                 x(q[i])
 
-        linear_depth_decrementer(q, 14)
+        with dagger:
+            linear_depth_incrementer(q, 14)
         output("out", collect_measurements(measure_array(q)))
 
     # Compile once; reuse the program for every classical input below.
@@ -279,7 +282,8 @@ def test_cntrl_linear_depth_decrementer() -> None:
             if bits[i]:
                 x(q[i])
 
-        cntrl_linear_depth_decrementer(control, q)
+        with dagger:
+            cntrl_linear_depth_incrementer(control, q)
         output("ctrl", measure(control).read())
         output("out", collect_measurements(measure_array(q)))
 
@@ -313,7 +317,8 @@ def test_cntrl_linear_depth_decrementer_bounded_width() -> None:
             if bits[i]:
                 x(q[i])
 
-        cntrl_linear_depth_decrementer(control, q, 14)
+        with dagger:
+            cntrl_linear_depth_incrementer(control, q, 14)
         output("ctrl", measure(control).read())
         output("out", collect_measurements(measure_array(q)))
 

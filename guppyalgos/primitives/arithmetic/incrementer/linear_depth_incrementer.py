@@ -15,10 +15,7 @@ from guppyalgos.primitives.gate_decompositions.and_op import (
 @guppy
 @no_type_check
 def _incrementer_aux[n_q: nat](
-    q: array[qubit, n_q],
-    carry: qubit,
-    bit_idx: int,
-    last_idx: int,
+    q: array[qubit, n_q], carry: qubit, bit_idx: int, last_idx: int
 ) -> None:
     """Propagate the carry to the top of the register and uncompute on return."""
     if bit_idx == last_idx:
@@ -36,13 +33,12 @@ def _incrementer_aux[n_q: nat](
 @guppy
 @no_type_check
 def _compute_active_bits(max_value: int, n_q: nat @ comptime) -> int:
-    """Compute the number of active bits given the maximum value held on a register."""
+    """Compute the number of active bits given a register's maximum value."""
     active_bits = 1
     threshold = 1
     while active_bits < n_q and max_value >= threshold:
         active_bits += 1
         threshold = 2 * threshold + 1
-
     return active_bits
 
 
@@ -52,40 +48,23 @@ def _get_max_value(n: nat @ comptime) -> int:
     result = 1
     for _ in range(n):
         result = result * 2
-
     return result
 
 
 @guppy
 @no_type_check
-def linear_depth_incrementer_1[n_q: nat](
-    q: array[qubit, n_q],
-) -> None:
-    """Call the incrementer using the full register range."""
-    linear_depth_incrementer(q, _get_max_value(n_q))
+def _linear_depth_incrementer_1[n_q: nat](q: array[qubit, n_q]) -> None:
+    _linear_depth_incrementer_2(q, _get_max_value(n_q))
 
 
 @guppy
 @no_type_check
-def linear_depth_incrementer_2[n_q: nat](
-    q: array[qubit, n_q],
-    max_value: int,
-) -> None:
-    """Increment a little-endian register using a linear staircase of toffolis.
-
-    Args:
-        q (array[qubit, n_q]): qubit array to increment
-        max_value (int): maximum value held on q at the time this function is called.
-            If $max_value < 2^n_q$ then the circuit can be optimized to use fewer
-            toffolis.
-
-    """
+def _linear_depth_incrementer_2[n_q: nat](q: array[qubit, n_q], max_value: int) -> None:
     active_bits = _compute_active_bits(max_value, n_q)
 
     if active_bits == 1:
         x(q[0])
         return
-
     if active_bits == 2:
         cx(q[0], q[1])
         x(q[0])
@@ -100,6 +79,45 @@ def linear_depth_incrementer_2[n_q: nat](
     x(q[0])
 
 
+@guppy.unitary
+class linear_depth_incrementer_1:  # noqa: D101
+    @guppy
+    @no_type_check
+    def __call__[n_q: nat](q: array[qubit, n_q]) -> None:
+        """Increment the full register."""
+        _linear_depth_incrementer_1(q)
+
+    @guppy
+    @no_type_check
+    def daggered[n_q: nat](q: array[qubit, n_q]) -> None:
+        """Decrement the full register."""
+        for i in range(n_q):
+            x(q[i])
+        _linear_depth_incrementer_1(q)
+        for i in range(n_q):
+            x(q[i])
+
+
+@guppy.unitary
+class linear_depth_incrementer_2:  # noqa: D101
+    @guppy
+    @no_type_check
+    def __call__[n_q: nat](q: array[qubit, n_q], max_value: int) -> None:
+        """Increment the active low bits."""
+        _linear_depth_incrementer_2(q, max_value)
+
+    @guppy
+    @no_type_check
+    def daggered[n_q: nat](q: array[qubit, n_q], max_value: int) -> None:
+        """Decrement the active low bits."""
+        active_bits = _compute_active_bits(max_value, n_q)
+        for i in range(active_bits):
+            x(q[i])
+        _linear_depth_incrementer_2(q, max_value)
+        for i in range(active_bits):
+            x(q[i])
+
+
 @guppy.overload(linear_depth_incrementer_1, linear_depth_incrementer_2)
 def linear_depth_incrementer() -> None:
     """Support incrementer calls with or without `max_value`."""
@@ -108,35 +126,17 @@ def linear_depth_incrementer() -> None:
 
 @guppy
 @no_type_check
-def cntrl_linear_depth_incrementer_1[n_q: nat](
-    control: qubit,
-    q: array[qubit, n_q],
+def _cntrl_linear_depth_incrementer_1[n_q: nat](
+    control: qubit, q: array[qubit, n_q]
 ) -> None:
-    """Call the controlled incrementer using the full register range."""
-    cntrl_linear_depth_incrementer(control, q, _get_max_value(n_q))
+    _cntrl_linear_depth_incrementer_2(control, q, _get_max_value(n_q))
 
 
 @guppy
 @no_type_check
-def cntrl_linear_depth_incrementer_2[n_q: nat](
-    control: qubit,
-    q: array[qubit, n_q],
-    max_value: int,
+def _cntrl_linear_depth_incrementer_2[n_q: nat](
+    control: qubit, q: array[qubit, n_q], max_value: int
 ) -> None:
-    """Increment a quantum register iff a control qubit is 1.
-
-    This is equivalent to incrementing the combined little-endian register
-    combined with the control and then flipping the control qubit
-    back with an X-gate.
-
-    Args:
-        control (qubit): control qubit
-        q (array[qubit, n_q]): qubit array to increment
-        max_value (int): maximum value held on q at the time this function is called.
-            If $max_value < 2^n_q$ then the circuit can be optimized to use fewer
-            toffolis.
-
-    """
     active_bits = _compute_active_bits(max_value, n_q)
 
     if active_bits == 1:
@@ -151,84 +151,50 @@ def cntrl_linear_depth_incrementer_2[n_q: nat](
     cx(control, q[0])
 
 
+@guppy.unitary
+class cntrl_linear_depth_incrementer_1:  # noqa: D101
+    @guppy
+    @no_type_check
+    def __call__[n_q: nat](control: qubit, q: array[qubit, n_q]) -> None:
+        """Increment the full register when `control` is set."""
+        _cntrl_linear_depth_incrementer_1(control, q)
+
+    @guppy
+    @no_type_check
+    def daggered[n_q: nat](control: qubit, q: array[qubit, n_q]) -> None:
+        """Decrement the full register when `control` is set."""
+        for i in range(n_q):
+            x(q[i])
+        _cntrl_linear_depth_incrementer_1(control, q)
+        for i in range(n_q):
+            x(q[i])
+
+
+@guppy.unitary
+class cntrl_linear_depth_incrementer_2:  # noqa: D101
+    @guppy
+    @no_type_check
+    def __call__[n_q: nat](
+        control: qubit, q: array[qubit, n_q], max_value: int
+    ) -> None:
+        """Increment the active low bits when `control` is set."""
+        _cntrl_linear_depth_incrementer_2(control, q, max_value)
+
+    @guppy
+    @no_type_check
+    def daggered[n_q: nat](
+        control: qubit, q: array[qubit, n_q], max_value: int
+    ) -> None:
+        """Decrement the active low bits when `control` is set."""
+        active_bits = _compute_active_bits(max_value, n_q)
+        for i in range(active_bits):
+            x(q[i])
+        _cntrl_linear_depth_incrementer_2(control, q, max_value)
+        for i in range(active_bits):
+            x(q[i])
+
+
 @guppy.overload(cntrl_linear_depth_incrementer_1, cntrl_linear_depth_incrementer_2)
 def cntrl_linear_depth_incrementer() -> None:
-    """Overloaded function to support different signatures."""
-    ...
-
-
-@guppy
-@no_type_check
-def linear_depth_decrementer_1[n_q: nat](
-    q: array[qubit, n_q],
-) -> None:
-    """Call the decrementer using the full register range."""
-    linear_depth_decrementer(q, _get_max_value(n_q))
-
-
-@guppy
-@no_type_check
-def linear_depth_decrementer_2[n_q: nat](
-    q: array[qubit, n_q],
-    max_value: int,
-) -> None:
-    """Decrement a little-endian register via X-increment-X.
-
-    Args:
-        q (array[qubit, n_q]): qubit array to decrement
-        max_value (int): maximum value held on q at the time this function is called.
-
-    """
-    active_bits = _compute_active_bits(max_value, n_q)
-
-    for i in range(active_bits):
-        x(q[i])
-    linear_depth_incrementer(q, max_value)
-    for i in range(active_bits):
-        x(q[i])
-
-
-@guppy.overload(linear_depth_decrementer_1, linear_depth_decrementer_2)
-def linear_depth_decrementer() -> None:
-    """Support decrementer calls with or without `max_value`."""
-    ...
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_decrementer_1[n_q: nat](
-    control: qubit,
-    q: array[qubit, n_q],
-) -> None:
-    """Call the controlled decrementer using the full register range."""
-    cntrl_linear_depth_decrementer(control, q, _get_max_value(n_q))
-
-
-@guppy
-@no_type_check
-def cntrl_linear_depth_decrementer_2[n_q: nat](
-    control: qubit,
-    q: array[qubit, n_q],
-    max_value: int,
-) -> None:
-    """Decrement a quantum register iff a control qubit is 1.
-
-    Args:
-        control (qubit): control qubit
-        q (array[qubit, n_q]): qubit array to decrement
-        max_value (int): maximum value held on q at the time this function is called.
-
-    """
-    active_bits = _compute_active_bits(max_value, n_q)
-
-    for i in range(active_bits):
-        x(q[i])
-    cntrl_linear_depth_incrementer(control, q, max_value)
-    for i in range(active_bits):
-        x(q[i])
-
-
-@guppy.overload(cntrl_linear_depth_decrementer_1, cntrl_linear_depth_decrementer_2)
-def cntrl_linear_depth_decrementer() -> None:
-    """Support controlled decrementer calls with or without `max_value`."""
+    """Support controlled incrementer calls with or without `max_value`."""
     ...
