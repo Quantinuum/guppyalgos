@@ -6,7 +6,7 @@ import linecache
 import random
 import textwrap
 from contextlib import nullcontext
-from enum import Flag, auto
+from dataclasses import dataclass
 from functools import partial
 from typing import no_type_check
 
@@ -14,6 +14,7 @@ import pytest
 from guppylang import guppy
 from guppylang.std.builtins import Function, array, control, dagger, nat
 from guppylang.std.quantum import cx, discard, qubit, toffoli
+from guppylang_internals.tys.ty import UnitaryFlags
 
 from guppyalgos.algorithms.select.accumulator import (
     accumulator_unary_iteration,
@@ -108,6 +109,7 @@ from guppyalgos.primitives.subroutines.swap.swapup import (
     swapup_linear_register,
 )
 from guppyalgos.primitives.utilities.gates import swap
+from guppyalgos.testing.symbolic import SymInt
 from guppyalgos.testing.symbolic.specs import (
     add,
     add_carry,
@@ -138,35 +140,11 @@ from guppyalgos.testing.symbolic.specs import (
     with_control,
     xor_hamming_weight,
 )
-from guppyalgos.testing.symbolic.symint import SymInt
 from guppyalgos.testing.symbolic.verifier import _compile_together, verify
 
 SIZES = [*range(1, 11), 15, 20, 25, 30]
 ODD_SIZES = [*range(1, 12, 2), 15, 21, 25, 29]
 SMALL_SIZES = range(1, 11)
-
-
-class UnitaryFlags(Flag):
-    """Specifier for unitary flags of a function."""
-
-    NoFlags = 0
-    Control = auto()
-    Dagger = auto()
-
-    Unitary = Control | Dagger
-
-
-def unitary_flags_to_kwargs(flags: UnitaryFlags) -> dict[str, bool]:
-    """Convert UnitaryFlags into kwargs to pass into the ``guppy`` decorator."""
-    match flags:
-        case UnitaryFlags.Control:
-            return {"controllable": True}
-        case UnitaryFlags.Dagger:
-            return {"daggerable": True}
-        case UnitaryFlags.Unitary:
-            return {"unitary": True}
-        case _:
-            return {}
 
 
 # wrappers of library functions that wrap() cannot call as they are
@@ -311,7 +289,60 @@ def method(struct, name, unitary_flags: UnitaryFlags):
         bound(struct(), q)
 
     f.__name__ = f"{struct.wrapped.name}.{name}"
-    return guppy(**unitary_flags_to_kwargs(unitary_flags))(f)
+
+    return guppy(
+        controllable=UnitaryFlags.Control in unitary_flags,
+        daggerable=UnitaryFlags.Dagger in unitary_flags,
+    )(f)
+
+
+# the classical data of the components below, and their specs
+
+
+def fanout_mask(n):
+    """Select the positions of an n-qubit register not 0 mod 3, so none at n = 1."""
+    return [k % 3 != 0 for k in range(n)]
+
+
+def masked_fanout(c, q):
+    """Flip the qubits of ``q`` that ``fanout_mask`` selects if ``c`` is set."""
+    return c, SymInt(
+        x ^ c if m else x for x, m in zip(q, fanout_mask(len(q)), strict=True)
+    )
+
+
+def selectswap_entries(n, width):
+    """Return seeded ``width``-bit entries, leaving SelectSWAP's last row short."""
+    rows = min(n + 1, 2 ** (n - 1).bit_length())
+    rng = random.Random(n)
+    return [[rng.random() < 0.5 for _ in range(width)] for _ in range(n * rows - 1)]
+
+
+def select_swap(i, j, regs):
+    """Load row ``i`` of ``selectswap_entries`` by XOR, then swap register ``j`` up."""
+    regs = list(regs)
+    for e, entry in enumerate(selectswap_entries(len(regs), len(regs[0]))):
+        row, r = divmod(e, len(regs))
+        regs[r] = SymInt(
+            t ^ (i == row) if b else t for t, b in zip(regs[r], entry, strict=True)
+        )
+    return i, *swap_up(j, regs)
+
+
+def qrom_table(n):
+    """Return up to n + 1 distinct nonzero n-bit rows, deterministically seeded by n."""
+    rows = min(n + 1, 2 ** (n - 1).bit_length())
+    values = random.Random(n).sample(range(1, 2**n), rows)
+    return [[v >> k & 1 == 1 for k in range(n)] for v in values]
+
+
+def lookup(index, target):
+    """XOR row ``index`` of ``qrom_table`` into ``target`` if it exists."""
+    for i, row in enumerate(qrom_table(len(target))):
+        target = SymInt(
+            t ^ (index == i) if b else t for t, b in zip(target, row, strict=True)
+        )
+    return index, target
 
 
 # components that the library's factories build from classical data
@@ -393,11 +424,26 @@ def guarded_accumulator_ancillas(n):
     return accumulator_ancillas(n) + 1
 
 
+@dataclass(frozen=True)
+class Modifiers:
+    """Configure modifier tests and the largest number of controls."""
+
+    flags: UnitaryFlags
+    n_controls: int = 1
+
+    def __post_init__(self):
+        """Validate modifier settings."""
+        if not isinstance(self.flags, UnitaryFlags):
+            raise TypeError("flags must be a UnitaryFlags value")
+        if type(self.n_controls) is not int or self.n_controls < 1:
+            raise ValueError("n_controls must be a positive integer")
+
+
 # (component, shapes, spec, sizes, zero, ancillas, modifiers), as README.md explains
 CASES: list[tuple] = [
     # ctoffoli not symbolically verifiable at present
-    (half_adder, "qqq", half_add, [1], (), 0, UnitaryFlags.Dagger),
-    (full_adder, "qqqq", full_add, [1], (), 0, UnitaryFlags.Dagger),
+    (half_adder, "qqq", half_add, [1], (), 0, Modifiers(UnitaryFlags.Dagger)),
+    (full_adder, "qqqq", full_add, [1], (), 0, Modifiers(UnitaryFlags.Dagger)),
     (adder_ripple_cuccaro_mod, "nn", add, SIZES, (), 1),
     (adder_ripple_gidney_mod, "nn", add, SIZES, (), lambda n: n - 1),
     (adder_ripple_cuccaro_carry_out, "nnq", add_carry, SIZES, ("c",), 1),
@@ -623,7 +669,7 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: (n - 1) // 2,
-        UnitaryFlags.Unitary,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx_single_ancilla,
@@ -632,7 +678,7 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: int(n >= 3),
-        UnitaryFlags.Unitary,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx_toffoli_ladder,
@@ -641,7 +687,7 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: max(n - 2, 0),
-        UnitaryFlags.Unitary,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx_cca_logdepth,
@@ -650,12 +696,12 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: 0 if n < 3 else 1 if n < 6 else 2,
-        UnitaryFlags.Unitary,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (cnx_cca_logdepth_dirty, "nqqq", multi_controlled_x_dirty, SIZES, (), 0),
     (equality, "nnq", equal, SIZES, (), lambda n: int(n >= 3)),
-    (fanout_basic, "qn", fanout, SIZES, (), 0, UnitaryFlags.Unitary),
-    (fanout_log, "qn", fanout, SIZES, (), 0, UnitaryFlags.Unitary),
+    (fanout_basic, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
+    (fanout_log, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
     (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
     (ccx_v_chain_logdepth, "nnq", toffoli_v_chain, SIZES, (), 0),
@@ -676,8 +722,16 @@ CASES: list[tuple] = [
         (),
         None,
     ),
-    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, UnitaryFlags.Unitary),
-    (ccswap_registers, "qqnn", swap_if_both, SIZES[1:], (), 1, UnitaryFlags.Unitary),
+    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, Modifiers(UnitaryFlags.Unitary)),
+    (
+        ccswap_registers,
+        "qqnn",
+        swap_if_both,
+        SIZES[1:],
+        (),
+        1,
+        Modifiers(UnitaryFlags.Unitary),
+    ),
 ]
 CASES += [  # the unary iterations, with each pair of AND ops
     case
@@ -737,7 +791,7 @@ CASES += [
         sizes,
         (),
         ancillas,
-        UnitaryFlags.Unitary,
+        Modifiers(UnitaryFlags.Unitary),
     )
     for struct, spec, sizes, ancillas in LADDERS
     for variant, options in VARIANTS.items()
@@ -764,7 +818,7 @@ with control(ctrl):
 }
 
 
-def wrap(f, n, shape, mode=UnitaryFlags.NoFlags):
+def wrap(f, n, shape, mode=UnitaryFlags.NoFlags, controls=1):
     """Wrap ``f`` at size ``n`` in a function that runs ``BODIES[mode]``."""
     shapes = {
         "q": "qubit",
@@ -777,7 +831,7 @@ def wrap(f, n, shape, mode=UnitaryFlags.NoFlags):
     ctrl = "qubit" if controls == 1 else f"array[qubit, {controls}]"
     params = [f"ctrl: {ctrl}"] * ("ctrl" in body)
     params += [f"{x}: {t}" for x, t in zip(names, types, strict=True)]
-    name = f"wrapped_{n}_{mode}_{controls}"
+    name = f"wrapped_{n}_{mode.name}_{controls}"
     source = f"@guppy\ndef {name}({', '.join(params)}) -> None:\n{body}\n"
     file = f"<wrapped {hash(source)}>"
     linecache.cache[file] = (len(source), None, source.splitlines(True), file)
@@ -788,27 +842,42 @@ def wrap(f, n, shape, mode=UnitaryFlags.NoFlags):
 
 def cases():
     """Yield each component with its wrappers by size, then by mode and controls."""
-    for component, shape, spec, sizes, zero, ancillas, *modifiers in CASES:
+    for component, shape, spec, sizes, zero, ancillas, *modifier_options in CASES:
+        if len(modifier_options) > 1:
+            raise ValueError("A case can have only one Modifiers argument")
+        modifiers = (
+            modifier_options[0] if modifier_options else Modifiers(UnitaryFlags.NoFlags)
+        )
+        if not isinstance(modifiers, Modifiers):
+            raise TypeError("Case modifiers must be a Modifiers instance")
+        unitary_flags = modifiers.flags
+
         factory = inspect.isfunction(component)
         name = component.__name__ if factory else component.wrapped.name
-        wrappers = {
-            n: wrap(component(n) if factory else component, n, shape) for n in sizes
-        }
-        yield pytest.param(wrappers, spec, zero, ancillas, id=name)
-        flags = modifiers[0] if modifiers else UnitaryFlags.NoFlags
-        specs = {
-            UnitaryFlags.Control: ("controlled", with_control(spec)),
-            UnitaryFlags.Dagger: ("daggered", same),
-            UnitaryFlags.Unitary: ("ctrl_daggered", same),
-        }
-        for mode, (suffix, mode_spec) in specs.items():
-            if mode not in flags:
-                continue
-            wrappers = {
-                n: wrap(component(n) if factory else component, n, shape, mode)
+        functions = {n: component(n) if factory else component for n in sizes}
+        checks = [({"n": n}, wrap(functions[n], n, shape), spec) for n in sizes]
+        yield pytest.param(checks, zero, ancillas, id=name)
+        if unitary_flags:
+            controls = range(1, modifiers.n_controls + 1)
+            modes = []
+            if UnitaryFlags.Dagger in unitary_flags:
+                modes.append((UnitaryFlags.Dagger, 0, same))
+            if UnitaryFlags.Control in unitary_flags:
+                modes.extend(
+                    (UnitaryFlags.Control, k, with_control(spec)) for k in controls
+                )
+            if UnitaryFlags.Unitary in unitary_flags:
+                modes.extend((UnitaryFlags.Unitary, k, same) for k in controls)
+            checks = [
+                (
+                    {"mode": mode, "controls": k, "n": n},
+                    wrap(functions[n], n, shape, mode, k),
+                    mode_spec,
+                )
+                for mode, k, mode_spec in modes
                 for n in sorted({sizes[0], sizes[len(sizes) // 2], sizes[-1]})
-            }
-            yield pytest.param(wrappers, mode_spec, zero, None, id=f"{name}-{suffix}")
+            ]
+            yield pytest.param(checks, zero, None, id=f"{name}-modifiers")
 
 
 @pytest.mark.parametrize(("checks", "zero", "ancillas"), list(cases()))
