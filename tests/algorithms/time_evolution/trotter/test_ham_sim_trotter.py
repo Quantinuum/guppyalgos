@@ -1,26 +1,24 @@
 """Tests for first-order Trotterization implementation."""
 
+from typing import no_type_check
+
+import numpy as np
+import pytest
+import zixy.qubit.pauli as zqp
+from guppylang import guppy
+from guppylang.std.builtins import array
+from guppylang.std.quantum import qubit
+from numpy.linalg import matrix_power
+from pytest_lazy_fixtures import lf as lazy_fixture
+from scipy.linalg import expm
+
 from guppyalgos.algorithms.time_evolution.trotter import (
+    ham_sim_trotter,
     trotter_first_order,
     trotter_higher_order,
 )
-
-from guppylang import guppy
-from guppylang.std.builtins import array
-from guppyalgos.testing import get_unitary
-from guppyalgos.testing import assert_allclose_ignorephase
+from guppyalgos.testing import assert_allclose_ignorephase, get_unitary
 from guppyalgos.utils import trotter_step_matrix
-from guppylang.std.quantum import qubit
-import pytest
-from pytest_lazy_fixtures import lf as lazy_fixture
-from guppyalgos.algorithms.time_evolution.trotter import ham_sim_trotter
-from numpy.linalg import matrix_power
-import numpy as np
-from scipy.linalg import expm
-import zixy.qubit.pauli as zqp
-
-
-from typing import no_type_check
 
 
 @pytest.mark.parametrize(
@@ -56,12 +54,11 @@ def test_ham_sim_trotter_first_order(ham_op: zqp.RealTermSum) -> None:
     n_state_qubits = len(ham_op.qubits)
 
     ham_trotter_step = trotter_first_order(ham_op, n_state_qubits)
-    ham_sim = ham_sim_trotter(ham_trotter_step, n_steps, time_step, n_state_qubits)
 
     @guppy
     @no_type_check
     def main(state_qreg: array[qubit, n_state_qubits]) -> None:
-        ham_sim(state_qreg)
+        ham_sim_trotter(state_qreg, ham_trotter_step, n_steps, time_step)
 
     guppy_u = get_unitary(main, n_state_qubits)
     step_u = trotter_step_matrix(ham_op, time_step, little_endian=True)
@@ -81,17 +78,11 @@ def test_ham_sim_trotter_higher_order_matches_exact_evolution() -> None:
     time_step = 0.05
 
     trotter_step = trotter_higher_order(ham_op, n_state_qubits, order=4)
-    ham_sim = ham_sim_trotter(
-        trotter_step,
-        n_steps,
-        time_step,
-        n_state_qubits,
-    )
 
     @guppy
     @no_type_check
     def main(state_qreg: array[qubit, n_state_qubits]) -> None:
-        ham_sim(state_qreg)
+        ham_sim_trotter(state_qreg, trotter_step, n_steps, time_step)
 
     actual = get_unitary(main, n_state_qubits)
     hamiltonian_matrix = ham_op.to_sparse_matrix(True).toarray()

@@ -43,6 +43,7 @@ guppyalgos/
 │   ├── state_preparation/
 │   └── subroutines/
 ├── testing/
+│   └── symbolic/
 └── utils/
     ├── guppy/
     └── python/
@@ -69,7 +70,8 @@ guppyalgos/
 - `errors/` contains shared error definitions used to report invalid classical
   inputs or unsupported constructions consistently.
 - `testing/` contains statevector and unitary inspection helpers shared by
-  the test suite and example notebooks.
+  the test suite and example notebooks, and `testing/symbolic/` a verifier
+  that checks classical reversible circuits on every input.
 - `utils/guppy/` contains helpers usable inside Guppy programs, such as
   register utilities, while `utils/python/` contains host-side helpers for
   building and checking algorithms before compilation.

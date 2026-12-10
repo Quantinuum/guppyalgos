@@ -3,6 +3,7 @@
 import gc
 import inspect
 import linecache
+import random
 import textwrap
 from contextlib import nullcontext
 from enum import Flag, auto
@@ -107,7 +108,7 @@ from guppyalgos.primitives.subroutines.swap.swapup import (
     swapup_linear_register,
 )
 from guppyalgos.primitives.utilities.gates import swap
-from tests.symbolic.specs import (
+from guppyalgos.testing.symbolic.specs import (
     add,
     add_carry,
     add_product,
@@ -117,23 +118,17 @@ from tests.symbolic.specs import (
     decode,
     equal,
     fanout,
-    fanout_mask,
     flip_prefix,
     full_add,
     half_add,
     inc,
     less,
-    lookup,
-    masked_fanout,
     mul_const,
     multi_controlled_x,
     multi_controlled_x_dirty,
     multiply_by_power,
     on_low_bits,
-    qrom_table,
     same,
-    select_swap,
-    selectswap_entries,
     sub,
     sub_carry,
     swap_if_both,
@@ -143,7 +138,8 @@ from tests.symbolic.specs import (
     with_control,
     xor_hamming_weight,
 )
-from tests.symbolic.verifier import compile_together, verify
+from guppyalgos.testing.symbolic.symint import SymInt
+from guppyalgos.testing.symbolic.verifier import _compile_together, verify
 
 SIZES = [*range(1, 11), 15, 20, 25, 30]
 ODD_SIZES = [*range(1, 12, 2), 15, 21, 25, 29]
@@ -775,25 +771,23 @@ def wrap(f, n, shape, mode=UnitaryFlags.NoFlags):
         "n": f"array[qubit, {n}]",
         "i": f"array[qubit, {(n - 1).bit_length()}]",
     }
-    types = [
-        guppy.type_alias("Arg", s(n) if callable(s) else shapes.get(s, s).format(n=n))
-        for s in shape
-    ]
+    types = [s(n) if callable(s) else shapes.get(s, s).format(n=n) for s in shape]
     names = "abcd"[: len(types)]
     body = textwrap.indent(BODIES[mode].format(args=", ".join(names)), "    ")
-    params = ["ctrl: qubit"] * ("ctrl" in body) + [f"{x}: t{x}" for x in names]
-    source = f"@guppy\ndef wrapped_{n}({', '.join(params)}) -> None:\n{body}\n"
+    ctrl = "qubit" if controls == 1 else f"array[qubit, {controls}]"
+    params = [f"ctrl: {ctrl}"] * ("ctrl" in body)
+    params += [f"{x}: {t}" for x, t in zip(names, types, strict=True)]
+    name = f"wrapped_{n}_{mode}_{controls}"
+    source = f"@guppy\ndef {name}({', '.join(params)}) -> None:\n{body}\n"
     file = f"<wrapped {hash(source)}>"
     linecache.cache[file] = (len(source), None, source.splitlines(True), file)
-    namespace = (
-        globals() | {"f": f} | {f"t{x}": t for x, t in zip(names, types, strict=True)}
-    )
+    namespace = globals() | {"f": f}
     exec(compile(source, file, "exec"), namespace)
-    return namespace[f"wrapped_{n}"]
+    return namespace[name]
 
 
 def cases():
-    """Yield each component with its wrappers by size."""
+    """Yield each component with its wrappers by size, then by mode and controls."""
     for component, shape, spec, sizes, zero, ancillas, *modifiers in CASES:
         factory = inspect.isfunction(component)
         name = component.__name__ if factory else component.wrapped.name
@@ -817,35 +811,30 @@ def cases():
             yield pytest.param(wrappers, mode_spec, zero, None, id=f"{name}-{suffix}")
 
 
-@pytest.mark.parametrize(("wrappers", "spec", "zero", "ancillas"), list(cases()))
-def test_component(wrappers, spec, zero, ancillas, subtests):
-    """Compile the sizes of a component together, then check each against its spec."""
+@pytest.mark.parametrize(("checks", "zero", "ancillas"), list(cases()))
+def test_component(checks, zero, ancillas, subtests):
+    """Compile the wrappers together, then check each against its spec."""
     gc.disable()  # it would walk the module again and again while it is built
     try:
-        hugr = compile_together(wrappers.values())
+        hugr = _compile_together([wrapper for _, wrapper, _ in checks])
     except Exception:
-        hugr = None  # a size does not compile: each compiles alone, to tell which
+        hugr = None  # a wrapper does not compile: each compiles alone, to tell which
     finally:
         gc.enable()
-    for n, wrapper in wrappers.items():
-        count = ancillas(n) if callable(ancillas) else ancillas
-        with subtests.test(n=n) if len(wrappers) > 1 else nullcontext():
+    for labels, wrapper, spec in checks:
+        count = ancillas(labels["n"]) if callable(ancillas) else ancillas
+        with subtests.test(**labels) if len(checks) > 1 else nullcontext():
             try:
-                verify(wrapper, spec, zero, hugr or compile_together([wrapper]), count)
+                verify(wrapper, spec, zero, hugr or _compile_together([wrapper]), count)
             except Exception as error:
                 raise error.with_traceback(None) from None
 
 
-@pytest.mark.parametrize("inverse", [False, True])
-@pytest.mark.parametrize(
-    ("k", "n"), [(1, 6), (2, 2), (3, 3), (4, 4), (5, 2), (6, 3), (7, 3), (8, 2), (9, 4)]
-)
-def test_cnx_ladder_logdepth(k, n, inverse):
-    """Build the log depth ladder of k C^nX gates, then check it against cnx_ladder."""
+def cnx_ladder_wrapper(k, n, inverse):
+    """Wrap the log depth ladder of k C^nX gates in a function named after its shape."""
     ladder = cnx_ladder_logdepth(k, n, inverse)
     m, n_ancillae = n - 1, cnx_ladder_logdepth_num_ancilla(k)
 
-    @guppy
     @no_type_check
     def wrapped(
         controls_a: array[qubit, k],
@@ -857,7 +846,20 @@ def test_cnx_ladder_logdepth(k, n, inverse):
     ) -> None:
         ladder(controls_a, controls_b, target, borrowed_a, borrowed_b, ancillae)
 
-    verify(wrapped, partial(cnx_ladder, inverse=inverse), ("ancillae",), ancillas=0)
+    wrapped.__qualname__ = f"cnx_ladder_{k}_{n}_{inverse}"
+    return guppy(wrapped)
+
+
+def test_cnx_ladder_logdepth(subtests):
+    """Build log depth ladders of k C^nX gates, then check each against cnx_ladder."""
+    shapes = [(1, 6), (2, 2), (3, 3), (4, 4), (5, 2), (6, 3), (7, 3), (8, 2), (9, 4)]
+    params = [(k, n, inverse) for k, n in shapes for inverse in (False, True)]
+    wrappers = [cnx_ladder_wrapper(*p) for p in params]
+    hugr = _compile_together(wrappers)
+    for (k, n, inverse), wrapped in zip(params, wrappers, strict=True):
+        with subtests.test(k=k, n=n, inverse=inverse):
+            spec = partial(cnx_ladder, inverse=inverse)
+            verify(wrapped, spec, ("ancillae",), hugr, ancillas=0)
 
 
 @pytest.mark.parametrize(
