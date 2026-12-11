@@ -59,6 +59,11 @@ def qpe[n_phase: nat, UnitaryRegs](
   signature, so Guppy checks that they are compatible.
 - Switching algorithms changes the registers and power oracle, not `qpe`.
 
+A daggerable power oracle enables `with dagger:` to reverse QPE, and a
+controllable oracle enables `with control(external_controls):` to control it. The external controls apply
+to the controlled power calls and the inverse QFT. An ordinary function can
+still serve as the power oracle for forward QPE.
+
 ### Connect Pauli exponentials to QPE
 
 For Trotterized QPE, each controlled $U$ box in the circuit above is one

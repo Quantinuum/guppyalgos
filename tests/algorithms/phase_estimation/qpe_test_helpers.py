@@ -20,7 +20,7 @@ from guppylang.std.quantum import (
 )
 from numpy.typing import NDArray
 
-from guppyalgos.algorithms.phase_estimation import iqpe, qpe
+from guppyalgos.algorithms.phase_estimation import qpe
 from guppyalgos.algorithms.time_evolution.trotter import ham_sim_trotter
 from guppyalgos.primitives.state_preparation.uniform import uniform_state
 from guppyalgos.primitives.subroutines.qft import qft
@@ -121,7 +121,7 @@ def make_rz_power_oracle[n_q_s: nat](
 ) -> GuppyFunctionDefinition[[qubit, RzUnitaryRegs[n_q_s], int], None]:
     """Return the controlled-Rz power oracle used by the toy QPE tests."""
 
-    @guppy
+    @guppy(unitary=True)
     @no_type_check
     def power_oracle[n_q_s: nat](
         ctrl: qubit, unitary_regs: RzUnitaryRegs[n_q_s], power: int
@@ -129,21 +129,6 @@ def make_rz_power_oracle[n_q_s: nat](
         crz(ctrl, unitary_regs.system[0], -2 * pi * phi * power)
 
     return power_oracle
-
-
-def make_inverse_rz_power_oracle[n_q_s: nat](
-    phi: float,
-) -> GuppyFunctionDefinition[[qubit, RzUnitaryRegs[n_q_s], int], None]:
-    """Return the inverse controlled-Rz power oracle used in the reversibility test."""
-
-    @guppy
-    @no_type_check
-    def inverse_power_oracle[n_q_s: nat](
-        ctrl: qubit, unitary_regs: RzUnitaryRegs[n_q_s], power: int
-    ) -> None:
-        crz(ctrl, unitary_regs.system[0], -2 * pi * phi * -power)
-
-    return inverse_power_oracle
 
 
 def make_simple_qpe_program[n_state: nat](
@@ -178,9 +163,6 @@ def make_simple_qpe_reversibility_program[n_state: nat](
     n_ancilla: int,
     state_preparation: GuppyFunctionDefinition[[array[qubit, n_state]], None],
     power_oracle: GuppyFunctionDefinition[[qubit, RzUnitaryRegs[n_state], int], None],
-    inverse_power_oracle: GuppyFunctionDefinition[
-        [qubit, RzUnitaryRegs[n_state], int], None
-    ],
 ) -> GuppyFunctionDefinition[[], None]:
     """Build the QPE/inverse-QPE round-trip program used by the Rz tests."""
     ancilla_prep_function = make_uniform_ancilla_prep(n_ancilla)
@@ -195,7 +177,8 @@ def make_simple_qpe_reversibility_program[n_state: nat](
         ancilla_prep_function(phase_reg)
         state_output("phase_uniform_check", phase_reg)
         qpe(phase_reg, unitary_regs, power_oracle)
-        iqpe(phase_reg, unitary_regs, inverse_power_oracle)
+        with dagger:
+            qpe(phase_reg, unitary_regs, power_oracle)
         state_output("phase_uniform_check_2", phase_reg)
         state_output("unitary_regs_check_2", unitary_regs.system)
         discard_array(phase_reg)
@@ -333,7 +316,6 @@ __all__ = [
     "exact_kickback_density_matrix",
     "exact_kickback_state",
     "is_exactly_expressible",
-    "make_inverse_rz_power_oracle",
     "make_ry_state",
     "make_rz_power_oracle",
     "make_simple_qpe_kickback_program",
