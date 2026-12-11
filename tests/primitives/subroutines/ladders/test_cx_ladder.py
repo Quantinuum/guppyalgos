@@ -7,7 +7,7 @@ from typing import Any, no_type_check
 import numpy as np
 import pytest
 from guppylang import comptime, guppy
-from guppylang.std.builtins import array
+from guppylang.std.builtins import array, dagger
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import discard_array, qubit
 from selene_sim import Quest
@@ -170,9 +170,11 @@ def test_get_cx_ladder_impl_basic_sanity(n_qubits: int, ladder: Any) -> None:
         state_output("res_asc", qs)
         ladder().descending(qs)
         state_output("res_desc", qs)
-        ladder().ascending_dagger(qs)
+        with dagger:
+            ladder().ascending(qs)
         state_output("res_ascdag", qs)
-        ladder().descending_dagger(qs)
+        with dagger:
+            ladder().descending(qs)
         state_output("res_descdag", qs)
         discard_array(qs)
 
@@ -210,9 +212,11 @@ def test_get_cx_ladder_impl(n_qubits: int, ladder: Any) -> None:
         state_output("res_asc", qs)
         ladder().descending(qs)
         state_output("res_desc", qs)
-        ladder().ascending_dagger(qs)
+        with dagger:
+            ladder().ascending(qs)
         state_output("res_ascdag", qs)
-        ladder().descending_dagger(qs)
+        with dagger:
+            ladder().descending(qs)
         state_output("res_descdag", qs)
         discard_array(qs)
 
