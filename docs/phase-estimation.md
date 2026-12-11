@@ -59,6 +59,11 @@ def qpe[n_phase: nat, UnitaryRegs](
   signature, so Guppy checks that they are compatible.
 - Switching algorithms changes the registers and power oracle, not `qpe`.
 
+A daggerable power oracle enables `with dagger:` to reverse QPE, and a
+controllable oracle enables `with control(external_controls):` to control it. The external controls apply
+to the controlled power calls and the inverse QFT. An ordinary function can
+still serve as the power oracle for forward QPE.
+
 ### Connect Pauli exponentials to QPE
 
 For Trotterized QPE, each controlled $U$ box in the circuit above is one
@@ -82,9 +87,9 @@ library convention used below.
 
 ```{code-cell} ipython3
 from guppylang import guppy
-from guppylang.std.builtins import array
+from guppylang.std.builtins import array, control
 from guppylang.std.quantum import qubit
-from guppyalgos.algorithms.time_evolution.trotter import cntrl_trotter_first_order
+from guppyalgos.algorithms.time_evolution.trotter import trotter_first_order
 
 import zixy.qubit.pauli as zqp
 
@@ -92,18 +97,19 @@ hamiltonian = zqp.RealTermSum.from_str(
     "(-0.5, Z0 X1), (-0.1, X0 Z1), (-0.2, Y0 Y1)"
 )
 n_state_qubits = len(hamiltonian.qubits)
-cntrl_trotter_step = cntrl_trotter_first_order(hamiltonian, n_state_qubits)
+trotter_step = trotter_first_order(hamiltonian, n_state_qubits)
 time_step = 0.1
 
 
 @guppy
 def trotter_power_oracle(
-    control: qubit,
+    flag: qubit,
     state_qreg: array[qubit, n_state_qubits],
     power: int,
 ) -> None:
     for _ in range(power):
-        cntrl_trotter_step(control, state_qreg, time_step)
+        with control(flag):
+            trotter_step(state_qreg, time_step)
 ```
 
 - A power of $2^k$ repeats the step $2^k$ times under the same phase-qubit control.

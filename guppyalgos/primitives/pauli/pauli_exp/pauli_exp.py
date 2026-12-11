@@ -6,10 +6,9 @@ from typing import no_type_check
 
 import zixy.qubit.pauli as zqp
 from guppylang import comptime, guppy
-from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.builtins import Unitary, array, dagger, nat
-from guppylang.std.quantum import crz, qubit, rz
+from guppylang.std.builtins import Unitary, array, nat
+from guppylang.std.quantum import qubit, rz
 
 from guppyalgos.primitives.pauli import pauli_to_z_basis
 from guppyalgos.primitives.subroutines.conjugation import ConjugationBoxParams
@@ -105,92 +104,3 @@ def pauli_exp[n_state_q: nat](
         box.compose(qs, theta)
 
     return pauli_gadget_fn
-
-
-def _legacy_controlled_pauli_exp[n_state_q: nat](
-    pauli_string: zqp.String,
-    n_qubits: int,
-    cx_ladder: type[Ladder] = CXLadderLog,
-    controlled_rz_method: GuppyFunctionDefinition[[qubit, qubit, angle], None] = crz,
-    rz_method: GuppyFunctionDefinition[[qubit, angle], None] = rz,
-) -> GuppyFunctionDefinition[[qubit, array[qubit, n_state_q], angle], None]:
-    r"""Generate a controlled Pauli exponential using the conjugation pattern.
-
-    The controlled Pauli exponential follows the same conjugation pattern as
-    :func:`pauli_exp`: conjugate the active support into the Z basis, accumulate the
-    parity onto one target qubit with a CX ladder, apply a terminal controlled RZ
-    rotation, and then uncompute the ladder and basis change. The CX ladder method
-    and controlled RZ decomposition method are provided as inputs to allow for
-    flexibility in the implementation.
-
-    $$
-    C\left(e^{-i \frac{\theta}{2} P}\right) = B^{\dagger} \cdot
-    CX_{ladder}^{\dagger} \cdot CR_Z(\theta) \cdot CX_{ladder} \cdot B
-    $$
-
-    Where $P$ is the Pauli string to be exponentiated, $B$ is the basis change
-    to the Z basis, $CX_{ladder}$ is the CX ladder entangling the qubits acted on
-    by the Pauli string, and $CR_Z(\theta)$ is the controlled RZ rotation on the
-    target qubit of the ladder. For the all-identity string, this reduces to a
-    control-only phase, which is currently implemented via ``rz_method`` until a
-    dedicated phase primitive is available.
-
-    Args:
-        pauli_string (zqp.String): zixy String representing the Pauli to be
-            exponentiated
-        n_qubits: number of qubits in the register to apply the Pauli exponential on
-        cx_ladder (Ladder): CX ladder, implements Ladder protocol.
-        controlled_rz_method (GuppyFunctionDefinition): Controlled RZ decomposition
-            method to use for the terminal controlled rotation
-        rz_method (GuppyFunctionDefinition): Single-qubit phase implementation used
-            for the all-identity controlled exponential
-
-    """
-    if pauli_string.is_identity():
-
-        @guppy
-        @no_type_check
-        def cntrl_pauli_gadget_fn(
-            control: qubit,
-            qreg: array[qubit, comptime(n_qubits)],
-            theta: angle,
-        ) -> None:
-            rz_method(control, -theta / 2)
-
-        return cntrl_pauli_gadget_fn
-
-    basis_change = pauli_to_z_basis(pauli_string=pauli_string, size=n_qubits)
-
-    pauli_indices = list(pauli_string.get_dict().keys())
-
-    @guppy
-    @no_type_check
-    def cntrl_pauli_gadget_fn(
-        control: qubit,
-        qreg: array[qubit, comptime(n_qubits)],
-        theta: angle,
-    ) -> None:
-        ladder = cx_ladder()
-        basis_change(qreg)
-        indices = comptime(pauli_indices)
-        # Move the active support out, then restore it before undoing the basis.
-        qubit_subset = array(qreg.take(i) for i in indices)
-
-        if len(qubit_subset) > 1:
-            ladder.ascending(qubit_subset)
-
-        controlled_rz_method(
-            control, qubit_subset[comptime(len(pauli_indices) - 1)], theta
-        )
-
-        if len(qubit_subset) > 1:
-            with dagger:
-                ladder.ascending(qubit_subset)
-
-        for i in range(comptime(len(pauli_indices))):
-            qreg.put(qubit_subset.take(i), indices[i])
-        qubit_subset.discard_all_taken()
-        with dagger:
-            basis_change(qreg)
-
-    return cntrl_pauli_gadget_fn

@@ -1,12 +1,11 @@
 """Trotterization Algorithms for Quantum Simulation."""
 
 from .ham_sim_trotter import ham_sim_trotter
-from .trotter_first_order import cntrl_trotter_first_order, trotter_first_order
+from .trotter_first_order import trotter_first_order
 from .trotter_higher_order import scale_sequence, suzuki_sequence, trotter_higher_order
 from .trotter_sequence import trotter_from_sequence
 
 __all__ = [
-    "cntrl_trotter_first_order",
     "ham_sim_trotter",
     "scale_sequence",
     "suzuki_sequence",
