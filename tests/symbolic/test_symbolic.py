@@ -63,16 +63,10 @@ from guppyalgos.primitives.arithmetic.hamming_weight import (
     hamming_weight_func_inv,
 )
 from guppyalgos.primitives.arithmetic.incrementer.incrementer_cca import (
-    cca_decrementer,
     cca_incrementer,
-    cntrl_cca_decrementer,
-    cntrl_cca_incrementer,
     required_clean_ancillas,
 )
 from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer import (
-    cntrl_linear_depth_decrementer,
-    cntrl_linear_depth_incrementer,
-    linear_depth_decrementer,
     linear_depth_incrementer,
 )
 from guppyalgos.primitives.gate_decompositions.and_op import (
@@ -116,7 +110,6 @@ from guppyalgos.testing.symbolic.specs import (
     add_product,
     cnx_ladder,
     cx_ladder,
-    dec,
     decode,
     equal,
     fanout,
@@ -218,24 +211,11 @@ def partial_comparator[n: nat](
     discard(ancilla)
 
 
-def with_size_as_max_value(incrementer):
-    """Return ``incrementer`` with its register's size as the bound on its value."""
-
-    def f[n: nat](q: array[qubit, n]) -> None:
-        incrementer(q, n)
-
-    f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
-
-
-def cntrl_with_size_as_max_value(incrementer):
-    """Return ``with_size_as_max_value`` for a controlled incrementer."""
-
-    def f[n: nat](c: qubit, q: array[qubit, n]) -> None:
-        incrementer(c, q, n)
-
-    f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
+@guppy(unitary=True)
+@no_type_check
+def linear_depth_incrementer_bounded[n: nat](q: array[qubit, n]) -> None:
+    """Increment with the register size as the value bound."""
+    linear_depth_incrementer(q, n)
 
 
 @guppy
@@ -594,73 +574,32 @@ CASES: list[tuple] = [
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
-    (linear_depth_incrementer, "n", inc, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_incrementer, "n", inc, SIZES, (), required_clean_ancillas),
-    (linear_depth_decrementer, "n", dec, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_decrementer, "n", dec, SIZES, (), required_clean_ancillas),
     (
-        cntrl_linear_depth_incrementer,
-        "qn",
-        with_control(inc),
+        linear_depth_incrementer,
+        "n",
+        inc,
         SIZES,
         (),
-        lambda n: n - 1,
+        lambda n: max(n - 2, 0),
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
-        cntrl_cca_incrementer,
-        "qn",
-        with_control(inc),
+        cca_incrementer,
+        "n",
+        inc,
         SIZES,
         (),
-        lambda n: required_clean_ancillas(n + 1) + 1 if n > 2 else 0,
+        required_clean_ancillas,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
-        cntrl_linear_depth_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: n - 1,
-    ),
-    (
-        cntrl_cca_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: required_clean_ancillas(n + 1) + 1 if n > 2 else 0,
-    ),
-    (
-        with_size_as_max_value(linear_depth_incrementer),
+        linear_depth_incrementer_bounded,
         "n",
         on_low_bits(inc),
         SIZES,
         (),
         None,
-    ),
-    (
-        with_size_as_max_value(linear_depth_decrementer),
-        "n",
-        on_low_bits(dec),
-        SIZES,
-        (),
-        None,
-    ),
-    (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_incrementer),
-        "qn",
-        on_low_bits(with_control(inc)),
-        SIZES,
-        (),
-        None,
-    ),
-    (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_decrementer),
-        "qn",
-        on_low_bits(with_control(dec)),
-        SIZES,
-        (),
-        None,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx,
