@@ -3,7 +3,7 @@
 from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, dagger, nat
@@ -62,7 +62,7 @@ def _build_cntrl_qubitization[n_prep_q: nat, n_state_q: nat](
 
 
 def _assert_cntrl_qubitization_encodes_chebyshev[n_prep_q: nat, n_state_q: nat](
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     data: LCUData,
     prepare: GuppyFunctionDefinition[[array[qubit, n_prep_q]], None],
     cntrl_select: GuppyFunctionDefinition[
@@ -144,7 +144,7 @@ def _assert_cntrl_qubitization_encodes_chebyshev[n_prep_q: nat, n_state_q: nat](
 )
 @pytest.mark.parametrize("power", [1, 2, 3])
 def test_cntrl_qubitization_single_cntrl_select(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     power: int,
 ) -> None:
     """Test controlled qubitization using single-control SELECT."""
@@ -173,7 +173,7 @@ def test_cntrl_qubitization_single_cntrl_select(
 )
 @pytest.mark.parametrize("power", [1, 2, 3])
 def test_cntrl_qubitization_unary_iteration_select(
-    ham_op: zqp.RealTermSum,
+    ham_op: zqo.RealTermSum,
     power: int,
 ) -> None:
     """Test controlled qubitization using unary-iteration SELECT."""

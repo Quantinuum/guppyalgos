@@ -6,7 +6,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -30,7 +30,7 @@ class ConjugationCase:
 
 
 def _hamiltonian_unitary(
-    hamiltonian: zqp.RealTermSum, theta: float
+    hamiltonian: zqo.RealTermSum, theta: float
 ) -> NDArray[np.complex128]:
     """Exponentiate a Zixy Hamiltonian in the modifier helper's big-endian order."""
     matrix = hamiltonian.to_sparse_matrix(big_endian=True).toarray()
@@ -50,7 +50,7 @@ def _basis_rotation_case(theta: float) -> ConjugationCase:
     def u(qs: array[qubit, 1]) -> None:
         rz(qs[0], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str(
+    hamiltonian = zqo.RealTermSum.from_str(
         f"({np.cos(np.pi * theta)}, Z0), ({np.sin(np.pi * theta)}, Y0)", 1
     )
     return ConjugationCase(
@@ -76,7 +76,7 @@ def _parallel_rotations_case(theta: float) -> ConjugationCase:
         rz(qs[0], angle(theta))
         rz(qs[1], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, X0), (1.0, X1)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, X0), (1.0, X1)", 2)
     return ConjugationCase(
         g=g,
         u=u,
@@ -99,7 +99,7 @@ def _pauli_gadget_case(theta: float) -> ConjugationCase:
     def u(qs: array[qubit, 3]) -> None:
         rz(qs[0], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, Z0 Z1 Z2)", 3)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, Z0 Z1 Z2)", 3)
     return ConjugationCase(
         g=g,
         u=u,
@@ -122,7 +122,7 @@ def _zx_pauli_gadget_case(theta: float) -> ConjugationCase:
     def u(qs: array[qubit, 2]) -> None:
         rz(qs[0], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, Z0 X1)", 2)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, Z0 X1)", 2)
     return ConjugationCase(
         g=g,
         u=u,
@@ -148,7 +148,7 @@ def _xyz_pauli_gadget_case(theta: float) -> ConjugationCase:
     def u(qs: array[qubit, 3]) -> None:
         rz(qs[2], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str("(1.0, X0 Y1 Z2)", 3)
+    hamiltonian = zqo.RealTermSum.from_str("(1.0, X0 Y1 Z2)", 3)
     return ConjugationCase(
         g=g,
         u=u,
@@ -177,10 +177,10 @@ def _two_term_lcu_case(theta: float) -> ConjugationCase:
         x(qs[0])
         cz(qs[0], qs[1])
 
-    prepare_hamiltonian = zqp.RealTermSum.from_str("(1.0, Y0)", 2)
+    prepare_hamiltonian = zqo.RealTermSum.from_str("(1.0, Y0)", 2)
     prepare_matrix = _hamiltonian_unitary(prepare_hamiltonian, theta)
     # |0><0| tensor X + |1><1| tensor Z.
-    select_hamiltonian = zqp.RealTermSum.from_str(
+    select_hamiltonian = zqo.RealTermSum.from_str(
         "(0.5, X1), (0.5, Z0 X1), (0.5, Z1), (-0.5, Z0 Z1)", 2
     )
     select_matrix = select_hamiltonian.to_sparse_matrix(big_endian=True).toarray()
@@ -216,7 +216,7 @@ def _nested_conjugation_case(theta: float) -> ConjugationCase:
     def outer_basis(qs: array[qubit, 1]) -> None:
         ry(qs[0], angle(theta))
 
-    hamiltonian = zqp.RealTermSum.from_str(
+    hamiltonian = zqo.RealTermSum.from_str(
         f"({np.cos(np.pi * theta)}, X0), ({np.sin(np.pi * theta)}, Z0)", 1
     )
     return ConjugationCase(

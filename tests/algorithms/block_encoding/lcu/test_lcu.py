@@ -3,7 +3,7 @@
 from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, dagger, nat
@@ -30,7 +30,7 @@ from guppyalgos.testing import (
 
 
 def _assert_lcu_encodes_hamiltonian[n_prep_q: nat, n_state_q: nat](
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
     data: LCUData,
     prepare: GuppyFunctionDefinition[[array[qubit, n_prep_q]], None],
     select: GuppyFunctionDefinition[
@@ -84,7 +84,7 @@ def _assert_lcu_encodes_hamiltonian[n_prep_q: nat, n_state_q: nat](
     ],
 )
 def test_lcu_single_cntrl_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
 ) -> None:
     """Test that the single-control LCU encodes the normalized Hamiltonian."""
     data = LCUData.from_hamiltonian(ham_op)
@@ -107,7 +107,7 @@ def test_lcu_single_cntrl_select(
     ],
 )
 def test_lcu_double_cntrl_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
 ) -> None:
     """Test that the double-control LCU encodes the normalized Hamiltonian."""
     data = LCUData.from_hamiltonian(ham_op)
@@ -130,7 +130,7 @@ def test_lcu_double_cntrl_select(
     ],
 )
 def test_lcu_unary_iteration_select(
-    ham_op: zqp.RealTermSum | zqp.ComplexTermSum,
+    ham_op: zqo.RealTermSum | zqo.ComplexTermSum,
 ) -> None:
     """Test that the unary-iteration LCU encodes the normalized Hamiltonian."""
     data = LCUData.from_hamiltonian(ham_op)
@@ -148,7 +148,7 @@ def test_lcu_unary_iteration_select(
 
 
 def test_lcu_unary_iteration_select_custom_and_ops(
-    ham_2q_mixedreal_0: zqp.RealTermSum,
+    ham_2q_mixedreal_0: zqo.RealTermSum,
 ) -> None:
     """Test unary-iteration SELECT with injected temporary AND operations."""
     data = LCUData.from_hamiltonian(ham_2q_mixedreal_0)

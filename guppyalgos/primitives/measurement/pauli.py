@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import TextIO, cast, no_type_check
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, comptime, nat, output, owned
@@ -68,11 +68,11 @@ class PauliObservableExpectationEstimate:
         print(self._pretty_term_estimates(), file=file)
 
 
-def _ensure_real_pauli_observable(operator: object) -> zqp.RealTermSum:
+def _ensure_real_pauli_observable(operator: object) -> zqo.RealTermSum:
     """Validate that ``operator`` is a real Pauli observable."""
-    if not isinstance(operator, zqp.RealTermSum):
+    if not isinstance(operator, zqo.RealTermSum):
         raise TypeError(
-            "Pauli observable estimation only supports zixy.RealTermSum "
+            "Pauli observable estimation only supports zixy.qubit.operator.RealTermSum "
             "objects with real coefficients. Use real_part/imag_part for "
             "complex operators."
         )
@@ -80,12 +80,12 @@ def _ensure_real_pauli_observable(operator: object) -> zqp.RealTermSum:
 
 
 def estimate_pauli_observable_expectation_from_binary_samples(
-    operator: zqp.RealTermSum,
+    operator: zqo.RealTermSum,
     pauli_samples: Mapping[str, Sequence[bool] | Mapping[bool, int]],
 ) -> PauliObservableExpectationEstimate:
     """Estimate statistics for a real (hermitian) Pauli observable from binary samples.
 
-    The operator must be a :class:`zixy.qubit.pauli.RealTermSum`, i.e. a sum of
+    The operator must be a :class:`zixy.qubit.operator.RealTermSum`, i.e. a sum of
     Pauli strings with real coefficients. Each term label in ``pauli_samples``
     should match the string form of the Pauli term being sampled. Zero-
     coefficient terms are treated as no-ops and do not require sample data.
@@ -105,10 +105,10 @@ def estimate_pauli_observable_expectation_from_binary_samples(
     expectation = 0.0
     variance = 0.0
 
-    for term in operator.to_terms():
-        pauli_string = term.cmpnt
+    for term in operator:
+        pauli_string = term.string
         pauli_key = str(pauli_string)
-        coeff = float(term.coeff)
+        coeff = term.coeff
 
         if not pauli_key:  # identity term
             term_estimate = BinaryShotEstimate(
@@ -185,7 +185,7 @@ def _bitstring_samples_to_parities(
 
 
 def estimate_pauli_observable_expectation_from_bitstrings(
-    operator: zqp.RealTermSum,
+    operator: zqo.RealTermSum,
     pauli_bitstrings: Mapping[
         str,
         Sequence[Sequence[bool]] | Mapping[tuple[bool, ...], int],
@@ -204,9 +204,9 @@ def estimate_pauli_observable_expectation_from_bitstrings(
     operator = _ensure_real_pauli_observable(operator)
     parity_samples: dict[str, Sequence[bool] | Mapping[bool, int]] = {}
 
-    for term in operator.to_terms():
-        pauli_key = str(term.cmpnt)
-        if not pauli_key or float(term.coeff) == 0.0:
+    for term in operator:
+        pauli_key = str(term.string)
+        if not pauli_key or term.coeff == 0.0:
             continue
 
         try:
@@ -217,7 +217,7 @@ def estimate_pauli_observable_expectation_from_bitstrings(
             ) from exc
 
         parity_samples[pauli_key] = _bitstring_samples_to_parities(
-            tuple(cast(zqp.RealTerm, term).string.get_dict()), bitstrings
+            tuple(term.string.get_dict()), bitstrings
         )
 
     return estimate_pauli_observable_expectation_from_binary_samples(
@@ -226,7 +226,7 @@ def estimate_pauli_observable_expectation_from_bitstrings(
 
 
 def make_hadamard_test_pauli[n_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     size: int,
 ) -> GuppyFunctionDefinition[[array[qubit, n_q]], None]:
     """Return a Hadamard-test program specialized to a Pauli string.
@@ -274,7 +274,7 @@ def make_direct_measure_pauli[n_q: nat](
 
 
 def make_direct_measure_pauli_simple[n_q: nat](
-    pauli_string: zqp.String,
+    pauli_string: zqo.String,
     size: int,
 ) -> GuppyFunctionDefinition[[array[qubit, n_q] @ owned], None]:  # ty: ignore[not-subscriptable]
     """Build a direct measurement program with per-term Z-basis rotations."""
