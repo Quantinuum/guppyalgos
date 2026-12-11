@@ -181,14 +181,15 @@ def simulation(state_qreg: array[qubit, n_state_qubits]) -> None:
 
 The Hamiltonian and product-formula order determine the sequence of Pauli
 exponentials. The ladder and rotation inputs are passed to every term, so one
-choice changes the complete Trotter step consistently.
+choice changes the complete Trotter step consistently. Apply `with control`
+to control each Pauli exponential through its terminal rotation. Identity
+terms contribute a relative phase under control. Apply `with dagger` to
+reverse the schedule and take each term's adjoint.
 
 | Builder | Input Hamiltonian or schedule | Result |
 | --- | --- | --- |
-| `trotter_first_order` | `zqp.RealTermSum` | One forward pass through the non-identity terms. |
-| `cntrl_trotter_first_order` | `zqp.RealTermSum` | Controlled forward pass; retains identity terms as relative phases. |
+| `trotter_first_order` | `zqp.RealTermSum` | One forward pass through the Hamiltonian terms. |
 | `trotter_higher_order` | `zqp.RealTermSum` and even `order >= 2` | Symmetric Suzuki formula; higher orders recursively reduce product-formula error. |
-| `cntrl_trotter_higher_order` | Same inputs plus controlled rotation methods | Controlled symmetric Suzuki formula. |
 | `trotter_from_sequence` | Terms and `(term_index, time_factor)` pairs | Custom ordering, repeated terms, and signed time factors. |
 
 For example, a second-order step applies half steps forward and backward,
