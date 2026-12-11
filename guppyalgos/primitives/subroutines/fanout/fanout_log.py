@@ -3,7 +3,7 @@
 from typing import no_type_check
 
 from guppylang import array, guppy, qubit
-from guppylang.std.builtins import control, nat
+from guppylang.std.builtins import control, dagger, nat
 from guppylang.std.quantum import cx
 
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog
@@ -17,7 +17,8 @@ def _fanout_log_controlled[n_ctrl: nat, n_data_qubits: nat](
     extra_controls: array[qubit, n_ctrl],
 ) -> None:
     ladder = CXLadderLog()
-    ladder.ascending_dagger(data_qs)
+    with dagger:
+        ladder.ascending(data_qs)
     with control(extra_controls):
         cx(input, data_qs[0])
     ladder.ascending(data_qs)
@@ -34,7 +35,8 @@ class fanout_log[n_data_qubits: nat]:
         data_qs: array[qubit, n_data_qubits],
     ) -> None:
         ladder = CXLadderLog()
-        ladder.ascending_dagger(data_qs)
+        with dagger:
+            ladder.ascending(data_qs)
         cx(control, data_qs[0])
         ladder.ascending(data_qs)
 

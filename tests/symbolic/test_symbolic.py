@@ -6,13 +6,15 @@ import linecache
 import random
 import textwrap
 from contextlib import nullcontext
+from dataclasses import dataclass
 from functools import partial
 from typing import no_type_check
 
 import pytest
-from guppylang import comptime, guppy
+from guppylang import guppy
 from guppylang.std.builtins import Function, array, control, dagger, nat
 from guppylang.std.quantum import cx, discard, qubit, toffoli
+from guppylang_internals.tys.ty import UnitaryFlags
 
 from guppyalgos.algorithms.select.accumulator import (
     accumulator_unary_iteration,
@@ -61,16 +63,10 @@ from guppyalgos.primitives.arithmetic.hamming_weight import (
     hamming_weight_func_inv,
 )
 from guppyalgos.primitives.arithmetic.incrementer.incrementer_cca import (
-    cca_decrementer,
     cca_incrementer,
-    cntrl_cca_decrementer,
-    cntrl_cca_incrementer,
     required_clean_ancillas,
 )
 from guppyalgos.primitives.arithmetic.incrementer.linear_depth_incrementer import (
-    cntrl_linear_depth_decrementer,
-    cntrl_linear_depth_incrementer,
-    linear_depth_decrementer,
     linear_depth_incrementer,
 )
 from guppyalgos.primitives.gate_decompositions.and_op import (
@@ -102,27 +98,21 @@ from guppyalgos.primitives.subroutines.ladders import (
     cnx_ladder_logdepth_num_ancilla,
     log_toffoli_ladder_num_ancilla,
 )
-from guppyalgos.primitives.subroutines.ladders.cx_ladder import (
-    _cx_ladder_apply_from_inds,
-    log_cx_ladder_indices,
-)
 from guppyalgos.primitives.subroutines.swap import swapup_linear
 from guppyalgos.primitives.utilities.gates import swap
+from guppyalgos.testing.symbolic import SymInt
 from guppyalgos.testing.symbolic.specs import (
     add,
     add_carry,
     add_product,
     cnx_ladder,
     cx_ladder,
-    dec,
     decode,
     equal,
     fanout,
     flip_prefix,
     full_add,
-    full_add_inverse,
     half_add,
-    half_add_inverse,
     inc,
     less,
     mul_const,
@@ -140,7 +130,6 @@ from guppyalgos.testing.symbolic.specs import (
     with_control,
     xor_hamming_weight,
 )
-from guppyalgos.testing.symbolic.symint import SymInt
 from guppyalgos.testing.symbolic.verifier import _compile_together, verify
 
 SIZES = [*range(1, 11), 15, 20, 25, 30]
@@ -149,22 +138,6 @@ SMALL_SIZES = range(1, 11)
 
 
 # wrappers of library functions that wrap() cannot call as they are
-
-
-@guppy
-@no_type_check
-def daggered_half_adder(a: qubit, b: qubit, c_out: qubit) -> None:
-    """Apply the dagger of the half adder."""
-    with dagger:
-        half_adder(a, b, c_out)
-
-
-@guppy
-@no_type_check
-def daggered_full_adder(c_in: qubit, a: qubit, b: qubit, c_out: qubit) -> None:
-    """Apply the dagger of the full adder."""
-    with dagger:
-        full_adder(c_in, a, b, c_out)
 
 
 def adder_then_dagger(adder, dagger):
@@ -235,24 +208,11 @@ def partial_comparator[n: nat](
     discard(ancilla)
 
 
-def with_size_as_max_value(incrementer):
-    """Return ``incrementer`` with its register's size as the bound on its value."""
-
-    def f[n: nat](q: array[qubit, n]) -> None:
-        incrementer(q, n)
-
-    f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
-
-
-def cntrl_with_size_as_max_value(incrementer):
-    """Return ``with_size_as_max_value`` for a controlled incrementer."""
-
-    def f[n: nat](c: qubit, q: array[qubit, n]) -> None:
-        incrementer(c, q, n)
-
-    f.__name__ = f"{incrementer.wrapped.name}_bounded"
-    return guppy(f)
+@guppy(unitary=True)
+@no_type_check
+def linear_depth_incrementer_bounded[n: nat](q: array[qubit, n]) -> None:
+    """Increment with the register size as the value bound."""
+    linear_depth_incrementer(q, n)
 
 
 @guppy
@@ -298,7 +258,7 @@ def decoder(compute):
     return guppy(f)
 
 
-def method(struct, name):
+def method(struct, name, unitary_flags: UnitaryFlags):
     """Return a method of a guppy struct as a function of one qubit array."""
     bound = getattr(struct.wrapped.python_class, name)
 
@@ -306,43 +266,11 @@ def method(struct, name):
         bound(struct(), q)
 
     f.__name__ = f"{struct.wrapped.name}.{name}"
-    return guppy(f)
 
-
-def daggered_cx_ladder(n):
-    """Return the dagger of the log depth CX ladder."""
-
-    @guppy(unitary=True)
-    @no_type_check
-    def f(q: array[qubit, n]) -> None:
-        with dagger:
-            _cx_ladder_apply_from_inds(q, comptime(log_cx_ladder_indices(n)))
-
-    return f
-
-
-def controlled_cx_ladder(n):
-    """Return the log depth CX ladder under a control."""
-
-    @guppy
-    @no_type_check
-    def f(c: qubit, q: array[qubit, n]) -> None:
-        with control(c):
-            _cx_ladder_apply_from_inds(q, comptime(log_cx_ladder_indices(n)))
-
-    return f
-
-
-def controlled_daggered_cx_ladder(n):
-    """Return the dagger of the log depth CX ladder under a control."""
-
-    @guppy
-    @no_type_check
-    def f(c: qubit, q: array[qubit, n]) -> None:
-        with control(c), dagger:
-            _cx_ladder_apply_from_inds(q, comptime(log_cx_ladder_indices(n)))
-
-    return f
+    return guppy(
+        controllable=UnitaryFlags.Control in unitary_flags,
+        daggerable=UnitaryFlags.Dagger in unitary_flags,
+    )(f)
 
 
 # the classical data of the components below, and their specs
@@ -473,12 +401,26 @@ def guarded_accumulator_ancillas(n):
     return accumulator_ancillas(n) + 1
 
 
+@dataclass(frozen=True)
+class Modifiers:
+    """Configure modifier tests and the largest number of controls."""
+
+    flags: UnitaryFlags
+    n_controls: int = 1
+
+    def __post_init__(self):
+        """Validate modifier settings."""
+        if not isinstance(self.flags, UnitaryFlags):
+            raise TypeError("flags must be a UnitaryFlags value")
+        if type(self.n_controls) is not int or self.n_controls < 1:
+            raise ValueError("n_controls must be a positive integer")
+
+
 # (component, shapes, spec, sizes, zero, ancillas, modifiers), as README.md explains
 CASES: list[tuple] = [
-    (half_adder, "qqq", half_add, [1], (), 0),
-    (daggered_half_adder, "qqq", half_add_inverse, [1], (), 0),
-    (full_adder, "qqqq", full_add, [1], (), 0),
-    (daggered_full_adder, "qqqq", full_add_inverse, [1], (), 0),
+    # ctoffoli not symbolically verifiable at present
+    (half_adder, "qqq", half_add, [1], (), 0, Modifiers(UnitaryFlags.Dagger)),
+    (full_adder, "qqqq", full_add, [1], (), 0, Modifiers(UnitaryFlags.Dagger)),
     (adder_ripple_cuccaro_mod, "nn", add, SIZES, (), 1),
     (adder_ripple_gidney_mod, "nn", add, SIZES, (), lambda n: n - 1),
     (adder_ripple_cuccaro_carry_out, "nnq", add_carry, SIZES, ("c",), 1),
@@ -629,75 +571,42 @@ CASES: list[tuple] = [
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
-    (linear_depth_incrementer, "n", inc, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_incrementer, "n", inc, SIZES, (), required_clean_ancillas),
-    (linear_depth_decrementer, "n", dec, SIZES, (), lambda n: max(n - 2, 0)),
-    (cca_decrementer, "n", dec, SIZES, (), required_clean_ancillas),
     (
-        cntrl_linear_depth_incrementer,
-        "qn",
-        with_control(inc),
+        linear_depth_incrementer,
+        "n",
+        inc,
         SIZES,
         (),
-        lambda n: n - 1,
+        lambda n: max(n - 2, 0),
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
-        cntrl_cca_incrementer,
-        "qn",
-        with_control(inc),
+        cca_incrementer,
+        "n",
+        inc,
         SIZES,
         (),
-        lambda n: required_clean_ancillas(n + 1) + 1 if n > 2 else 0,
+        required_clean_ancillas,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
-        cntrl_linear_depth_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: n - 1,
-    ),
-    (
-        cntrl_cca_decrementer,
-        "qn",
-        with_control(dec),
-        SIZES,
-        (),
-        lambda n: required_clean_ancillas(n + 1) + 1 if n > 2 else 0,
-    ),
-    (
-        with_size_as_max_value(linear_depth_incrementer),
+        linear_depth_incrementer_bounded,
         "n",
         on_low_bits(inc),
         SIZES,
         (),
         None,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
-        with_size_as_max_value(linear_depth_decrementer),
-        "n",
-        on_low_bits(dec),
+        cnx,
+        "nq",
+        multi_controlled_x,
         SIZES,
         (),
-        None,
+        lambda n: (n - 1) // 2,
+        Modifiers(UnitaryFlags.Unitary),
     ),
-    (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_incrementer),
-        "qn",
-        on_low_bits(with_control(inc)),
-        SIZES,
-        (),
-        None,
-    ),
-    (
-        cntrl_with_size_as_max_value(cntrl_linear_depth_decrementer),
-        "qn",
-        on_low_bits(with_control(dec)),
-        SIZES,
-        (),
-        None,
-    ),
-    (cnx, "nq", multi_controlled_x, SIZES, (), lambda n: (n - 1) // 2, True),
     (
         cnx_single_ancilla,
         "nq",
@@ -705,7 +614,7 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: int(n >= 3),
-        True,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx_toffoli_ladder,
@@ -714,7 +623,7 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: max(n - 2, 0),
-        True,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         cnx_cca_logdepth,
@@ -723,16 +632,16 @@ CASES: list[tuple] = [
         SIZES,
         (),
         lambda n: 0 if n < 3 else 1 if n < 6 else 2,
-        True,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (cnx_cca_logdepth_dirty, "nqqq", multi_controlled_x_dirty, SIZES, (), 0),
     (equality, "nnq", equal, SIZES, (), lambda n: int(n >= 3)),
-    (fanout_basic, "qn", fanout, SIZES, (), 0, True),
-    (fanout_log, "qn", fanout, SIZES, (), 0, True),
+    (fanout_basic, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
+    (fanout_log, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
     (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
     (ccx_v_chain_logdepth, "nnq", toffoli_v_chain, SIZES, (), 0),
-    (swapup_linear, "in", swap_up, SIZES[1:], (), 0, True),
+    (swapup_linear, "in", swap_up, SIZES[1:], (), 0, Modifiers(UnitaryFlags.Unitary)),
     (
         swapup_linear,
         ("i", "array[array[qubit, 3], {n}]"),
@@ -740,7 +649,7 @@ CASES: list[tuple] = [
         SIZES[1:],
         (),
         0,
-        True,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         selectswap_on_entries,
@@ -750,8 +659,16 @@ CASES: list[tuple] = [
         (),
         None,
     ),
-    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, True),
-    (ccswap_registers, "qqnn", swap_if_both, SIZES[1:], (), 1, True),
+    (ccswap_qubits, "qqqq", swap_if_both, [1], (), 1, Modifiers(UnitaryFlags.Unitary)),
+    (
+        ccswap_registers,
+        "qqnn",
+        swap_if_both,
+        SIZES[1:],
+        (),
+        1,
+        Modifiers(UnitaryFlags.Unitary),
+    ),
 ]
 CASES += [  # the unary iterations, with each pair of AND ops
     case
@@ -801,26 +718,20 @@ LADDERS = [  # (struct, spec of its ascending ladder, sizes, ancillas)
 ]
 VARIANTS = {  # the methods of a ladder, with the options of its spec
     "ascending": {},
-    "ascending_dagger": {"dagger": True},
     "descending": {"descending": True},
-    "descending_dagger": {"descending": True, "dagger": True},
 }
 CASES += [
-    (method(struct, variant), "n", partial(spec, **options), sizes, (), ancillas)
+    (
+        method(struct, variant, UnitaryFlags.Unitary),
+        "n",
+        partial(spec, **options),
+        sizes,
+        (),
+        ancillas,
+        Modifiers(UnitaryFlags.Unitary),
+    )
     for struct, spec, sizes, ancillas in LADDERS
     for variant, options in VARIANTS.items()
-]
-CASES += [  # the custom modifiers of the CX ladder
-    (daggered_cx_ladder, "n", partial(cx_ladder, dagger=True), SIZES, (), 0, True),
-    (controlled_cx_ladder, "qn", with_control(cx_ladder), SIZES, (), 0),
-    (
-        controlled_daggered_cx_ladder,
-        "qn",
-        partial(with_control(cx_ladder), dagger=True),
-        SIZES,
-        (),
-        0,
-    ),
 ]
 
 
@@ -828,15 +739,15 @@ CASES += [  # the custom modifiers of the CX ladder
 
 
 BODIES = {  # what the wrapper runs in each mode
-    None: "f({args})",
-    "controlled": """\
+    UnitaryFlags.NoFlags: "f({args})",
+    UnitaryFlags.Control: """\
 with control(ctrl):
     f({args})""",
-    "daggered": """\
+    UnitaryFlags.Dagger: """\
 f({args})
 with dagger:
     f({args})""",
-    "ctrl_daggered": """\
+    UnitaryFlags.Unitary: """\
 with control(ctrl):
     f({args})
     with dagger:
@@ -844,7 +755,7 @@ with control(ctrl):
 }
 
 
-def wrap(f, n, shape, mode=None, controls=1):
+def wrap(f, n, shape, mode=UnitaryFlags.NoFlags, controls=1):
     """Wrap ``f`` at size ``n`` in a function that runs ``BODIES[mode]``."""
     shapes = {
         "q": "qubit",
@@ -857,7 +768,7 @@ def wrap(f, n, shape, mode=None, controls=1):
     ctrl = "qubit" if controls == 1 else f"array[qubit, {controls}]"
     params = [f"ctrl: {ctrl}"] * ("ctrl" in body)
     params += [f"{x}: {t}" for x, t in zip(names, types, strict=True)]
-    name = f"wrapped_{n}_{mode}_{controls}"
+    name = f"wrapped_{n}_{mode.name}_{controls}"
     source = f"@guppy\ndef {name}({', '.join(params)}) -> None:\n{body}\n"
     file = f"<wrapped {hash(source)}>"
     linecache.cache[file] = (len(source), None, source.splitlines(True), file)
@@ -868,19 +779,32 @@ def wrap(f, n, shape, mode=None, controls=1):
 
 def cases():
     """Yield each component with its wrappers by size, then by mode and controls."""
-    for component, shape, spec, sizes, zero, ancillas, *modifiers in CASES:
+    for component, shape, spec, sizes, zero, ancillas, *modifier_options in CASES:
+        if len(modifier_options) > 1:
+            raise ValueError("A case can have only one Modifiers argument")
+        modifiers = (
+            modifier_options[0] if modifier_options else Modifiers(UnitaryFlags.NoFlags)
+        )
+        if not isinstance(modifiers, Modifiers):
+            raise TypeError("Case modifiers must be a Modifiers instance")
+        unitary_flags = modifiers.flags
+
         factory = inspect.isfunction(component)
         name = component.__name__ if factory else component.wrapped.name
         functions = {n: component(n) if factory else component for n in sizes}
         checks = [({"n": n}, wrap(functions[n], n, shape), spec) for n in sizes]
         yield pytest.param(checks, zero, ancillas, id=name)
-        if any(modifiers):
-            controls = range(1, modifiers[0] + 1)
-            modes = [
-                ("daggered", 0, same),
-                *[("controlled", k, with_control(spec)) for k in controls],
-                *[("ctrl_daggered", k, same) for k in controls],
-            ]
+        if unitary_flags:
+            controls = range(1, modifiers.n_controls + 1)
+            modes = []
+            if UnitaryFlags.Dagger in unitary_flags:
+                modes.append((UnitaryFlags.Dagger, 0, same))
+            if UnitaryFlags.Control in unitary_flags:
+                modes.extend(
+                    (UnitaryFlags.Control, k, with_control(spec)) for k in controls
+                )
+            if UnitaryFlags.Unitary in unitary_flags:
+                modes.extend((UnitaryFlags.Unitary, k, same) for k in controls)
             checks = [
                 (
                     {"mode": mode, "controls": k, "n": n},

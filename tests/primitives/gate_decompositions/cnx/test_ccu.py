@@ -1,10 +1,13 @@
 """Test CCU gate decompositions."""
 
-import pytest
+from typing import no_type_check
+
 import numpy as np
+import pytest
 from guppylang import guppy
-from guppylang.std.quantum import qubit, array, angle
 from guppylang.defs import GuppyFunctionDefinition
+from guppylang.std.quantum import angle, array, qubit
+
 from guppyalgos.primitives.gate_decompositions.cnx.ccu import (
     ccry_cx,
     ccry_toffoli,
@@ -18,9 +21,6 @@ from guppyalgos.primitives.gate_decompositions.cnx.ccu_rel_phase import (
     ccz_rel_phase,
 )
 from guppyalgos.testing import assert_unitary_modifiers
-
-
-from typing import no_type_check
 
 
 @pytest.mark.parametrize("ccry_fun", [ccry_toffoli, ccry_cx])
