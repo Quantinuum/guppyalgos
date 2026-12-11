@@ -9,7 +9,7 @@ from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import crz, qubit, rz
 
 from guppyalgos.algorithms.time_evolution.trotter.trotter_sequence import (
-    cntrl_trotter_from_sequence,
+    _legacy_controlled_trotter_from_sequence,
     trotter_from_sequence,
 )
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
@@ -101,7 +101,7 @@ def cntrl_trotter_first_order[n_state_q: nat](
     ham_terms: list[zqp.RealTerm] = list(hamiltonian.to_terms())  # ty: ignore[invalid-assignment]
     n_qubits = len(hamiltonian.qubits) if n_state_qubits is None else n_state_qubits
     sequence = [(i, 1.0) for i in range(len(ham_terms))]
-    return cntrl_trotter_from_sequence(
+    return _legacy_controlled_trotter_from_sequence(
         ham_terms,
         sequence,
         n_qubits,
