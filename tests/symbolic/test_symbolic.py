@@ -98,10 +98,7 @@ from guppyalgos.primitives.subroutines.ladders import (
     cnx_ladder_logdepth_num_ancilla,
     log_toffoli_ladder_num_ancilla,
 )
-from guppyalgos.primitives.subroutines.swap.swapup import (
-    swapup_linear,
-    swapup_linear_register,
-)
+from guppyalgos.primitives.subroutines.swap import swapup_linear
 from guppyalgos.primitives.utilities.gates import swap
 from guppyalgos.testing.symbolic import SymInt
 from guppyalgos.testing.symbolic.specs import (
@@ -644,14 +641,15 @@ CASES: list[tuple] = [
     (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
     (ccx_v_chain_logdepth, "nnq", toffoli_v_chain, SIZES, (), 0),
-    (swapup_linear, "in", swap_up, SIZES[1:], (), 0),
+    (swapup_linear, "in", swap_up, SIZES[1:], (), 0, Modifiers(UnitaryFlags.Unitary)),
     (
-        swapup_linear_register,
+        swapup_linear,
         ("i", "array[array[qubit, 3], {n}]"),
         swap_up,
         SIZES[1:],
         (),
         0,
+        Modifiers(UnitaryFlags.Unitary),
     ),
     (
         selectswap_on_entries,
