@@ -27,7 +27,6 @@
     "tests/algorithms/state_preparation/alias_sampling/test_alias_table.py": 0.862,
     "tests/algorithms/state_preparation/diagonal/test_walsh.py": 2.983,
     "tests/algorithms/state_preparation/test_multiplexor_prep.py": 1.365,
-    "tests/algorithms/time_evolution/trotter/test_controlled_trotter_first_order.py": 28.465,
     "tests/algorithms/time_evolution/trotter/test_ham_sim_trotter.py": 5.838,
     "tests/algorithms/time_evolution/trotter/test_trotter_first_order.py": 13.527,
     "tests/algorithms/time_evolution/trotter/test_trotter_higher_order.py": 8.061,
