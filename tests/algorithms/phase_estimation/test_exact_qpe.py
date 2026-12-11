@@ -1,17 +1,27 @@
 """Exact QPE tests using controlled Rz as the toy oracle."""
 
+from typing import no_type_check
+
 import numpy as np
 import pytest
+from guppylang import guppy
+from guppylang.std.angles import angle
+from guppylang.std.builtins import array
+from guppylang.std.quantum import crz, qubit
 from hugr.qsystem.result import QsysResult
 from selene_sim import Quest
 
-from guppyalgos.testing import assert_allclose_ignorephase
+from guppyalgos.algorithms.phase_estimation import qpe
+from guppyalgos.testing import (
+    Endianness,
+    assert_allclose_ignorephase,
+    assert_unitary_modifiers,
+)
 from guppyalgos.utils import binary_fraction, phase_distance_mod_2
 from tests.algorithms.phase_estimation.qpe_test_helpers import (
     exact_kickback_density_matrix,
     exact_kickback_state,
     is_exactly_expressible,
-    make_inverse_rz_power_oracle,
     make_ry_state,
     make_rz_power_oracle,
     make_simple_qpe_kickback_program,
@@ -20,6 +30,41 @@ from tests.algorithms.phase_estimation.qpe_test_helpers import (
     numpy_uniform,
     ry_state_probabilities,
 )
+
+
+@no_type_check
+def test_qpe_modifiers() -> None:
+    """Check exact phases for QPE and all three modifier modes."""
+    rotation = 0.37
+
+    @guppy(unitary=True)
+    def power_oracle(flag: qubit, target: qubit, power: int) -> None:
+        crz(flag, target, angle(rotation * power))
+
+    @guppy(unitary=True)
+    def estimate(phase: array[qubit, 2], target: qubit) -> None:
+        qpe(phase, target, power_oracle)
+
+    @guppy.comptime(unitary=True)
+    def circuit(qs: array[qubit, 3]) -> None:
+        estimate([qs[0], qs[1]], qs[2])
+
+    phase_indices = np.arange(4)
+    inverse_fourier = (
+        np.exp(-2j * np.pi * np.outer(phase_indices, phase_indices) / 4) / 2
+    )
+    state_signs = np.repeat([-1, 1], 4)
+    powers = np.tile(phase_indices, 2)
+    kickback = np.diag(np.exp(0.5j * np.pi * rotation * powers * state_signs))
+    expected = np.kron(np.eye(2), inverse_fourier) @ kickback
+
+    assert_unitary_modifiers(
+        circuit,
+        3,
+        expected_unitary=expected,
+        endianness=Endianness.LITTLE,
+        n_extra_qubits=1,
+    )
 
 
 @pytest.mark.parametrize("n_ancilla", [1, 3, 4])
@@ -107,12 +152,10 @@ def test_reversibility_unitarity(n_ancilla: int, phi: float, eigenmix: float) ->
     """Check that QPE followed by inverse QPE restores both registers."""
     state_preparation = make_ry_state(float(eigenmix))
     power_oracle = make_rz_power_oracle(phi)
-    inverse_power_oracle = make_inverse_rz_power_oracle(phi)
     abstract_canonical_qpe = make_simple_qpe_reversibility_program(
         n_ancilla,
         state_preparation,
         power_oracle,
-        inverse_power_oracle,
     )
 
     n_shots = 1
