@@ -3,16 +3,15 @@
 from typing import no_type_check
 
 from guppylang import array, guppy, qubit
-from guppylang.std.builtins import nat
-from guppylang.std.quantum import cx, x, toffoli, discard
+from guppylang.std.builtins import dagger, nat
+from guppylang.std.quantum import cx, discard, toffoli, x
 
-from guppyalgos.primitives.utilities.gates import transversal
 from guppyalgos.primitives.gate_decompositions.and_op import (
     temp_and_compute,
     temp_and_uncompute,
 )
-
 from guppyalgos.primitives.subroutines.ladders import CXLadderLinear
+from guppyalgos.primitives.utilities.gates import transversal
 from guppyalgos.utils.guppy.unsafe_borrow import (
     _unsafe_array_borrow_slice,
     _unsafe_array_unborrow_slice,
@@ -167,7 +166,8 @@ def partial_comparator_ripple_cuccaro[n: nat](
             # Forward n-1 CX ladder
             cx(a_reg[1], ancilla)
             cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(a_reg, 1, comptime(n - 1), 0)
-            cx_ladder.descending_dagger(cx_q)
+            with dagger:
+                cx_ladder.descending(cx_q)
             _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
             # Forward n-2 Toffoli ladder

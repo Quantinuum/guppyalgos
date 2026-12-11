@@ -16,15 +16,17 @@ References:
 from typing import no_type_check
 
 from guppylang import guppy
-from guppyalgos.primitives.utilities.gates import apply_bitstring, transversal
-from guppylang.std.quantum import qubit, cx, x, toffoli, discard
-from guppylang.std.builtins import array, frozenarray, nat
-from guppyalgos.utils import qarray
+from guppylang.std.builtins import array, dagger, frozenarray, nat
+from guppylang.std.quantum import cx, discard, qubit, toffoli, x
+
 from guppyalgos.primitives.gate_decompositions.and_op import (
+    temp_and,
     temp_and_compute,
     temp_and_uncompute,
 )
 from guppyalgos.primitives.subroutines.ladders import CXLadderLinear
+from guppyalgos.primitives.utilities.gates import apply_bitstring, transversal
+from guppyalgos.utils import qarray
 from guppyalgos.utils.guppy.unsafe_borrow import (
     _unsafe_array_borrow_slice,
     _unsafe_array_unborrow_slice,
@@ -87,7 +89,7 @@ def _unmajority_gate(a: qubit, b: qubit, c: qubit) -> None:
     cx(c, b)
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def _maj_umaj_bottom_carry_out_gate(
     a: qubit, b: qubit, c: qubit, carry_out: qubit
@@ -123,62 +125,11 @@ def _maj_umaj_bottom_carry_out_gate(
     cx(a, b)
     cx(a, c)
 
-    temp_and_compute(c, b, carry_out)
+    temp_and(c, b, carry_out)
     cx(a, carry_out)
 
     cx(a, c)
     cx(c, b)
-
-
-@guppy
-@no_type_check
-def _maj_umaj_bottom_carry_out_inverse_gate(
-    a: qubit, b: qubit, c: qubit, carry_out: qubit, uncompute_carry_out: bool
-) -> None:
-    """Apply the merged final MAJ/UMAJ step of a ripple-carry subtractor.
-
-    This gate acts on the most-significant bit of the subtraction. It is
-    equivalent to applying a majority† gate, copying the resulting final
-    carry into ``carry_out``, and then applying the corresponding
-    unmajority gate.
-
-    The common operations in the MAJ and UMAJ gates are canceled, giving
-    the reduced sequence implemented below. The input qubits ``a``
-    and ``c`` are restored as required by the surrounding ripple, while
-    ``carry_out`` is flipped iff the addition produces a final carry.
-
-    Args:
-        a: Most-significant qubit of the first input register.
-        b: Most-significant qubit of the second input/output register.
-        c: Carry qubit from the preceding ripple stage.
-        carry_out: Output qubit receiving the final carry bit.
-        uncompute_carry_out: If `True`, uncompute the carry-out already stored in
-            `carry_out`. If `False`, `carry_out` must be a clean ancilla and is
-            populated with the carry-out produced by the inverse circuit.
-
-
-    Circuit:
-        a: ───────■───────■────■────■────
-                  │       │    │    │
-        b: ──X────┼───■───┼────┼────X─────
-             │    │   │   │    │    │
-        c: ──■────X───■───┼────X────■─────
-                      │   │
-        0: ───────────X───X───────────────
-
-    """
-    cx(c, b)
-    cx(a, c)
-
-    if uncompute_carry_out:
-        cx(a, carry_out)
-        temp_and_uncompute(c, b, carry_out)
-    else:
-        temp_and_compute(c, b, carry_out)
-        cx(a, carry_out)
-
-    cx(a, c)
-    cx(a, b)
 
 
 @guppy(unitary=True)
@@ -343,7 +294,8 @@ def adder_ripple_cuccaro_mod[n: nat](
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(
         a_reg, comptime(min(1, n - 1)), comptime(max(0, n - 2)), 1
     )
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Forward n-2 Toffoli ladder
@@ -437,7 +389,8 @@ def adder_ripple_cuccaro_mod_dagger[n: nat](
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(
         a_reg, comptime(min(1, n - 1)), comptime(max(0, n - 2)), 1
     )
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     for i in range(n - 2):
@@ -552,7 +505,8 @@ def adder_ripple_cuccaro_carry_out[n: nat](
     # Forward n-1 CX ladder
     cx(a_reg[1], ancilla)
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(a_reg, 1, comptime(n - 1), 0)
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Forward n-2 Toffoli ladder
@@ -633,9 +587,13 @@ def _adder_ripple_cuccaro_carry_out_dagger_impl[n: nat](
         cx(a_reg[0], b_reg[0])
         temp_and_compute(a_reg[0], b_reg[0], ancilla)
 
-        _maj_umaj_bottom_carry_out_inverse_gate(
-            a_reg[1], b_reg[1], ancilla, carry_out, uncompute_carry_out
-        )
+        if uncompute_carry_out:
+            with dagger:
+                _maj_umaj_bottom_carry_out_gate(a_reg[1], b_reg[1], ancilla, carry_out)
+        else:
+            x(b_reg[1])
+            _maj_umaj_bottom_carry_out_gate(a_reg[1], b_reg[1], ancilla, carry_out)
+            x(b_reg[1])
 
         # Boundary MAJ†: uncompute the clean ancilla.
         temp_and_uncompute(a_reg[0], b_reg[0], ancilla)
@@ -649,7 +607,8 @@ def _adder_ripple_cuccaro_carry_out_dagger_impl[n: nat](
     # Forward n-1 CX ladder
     cx(a_reg[1], ancilla)
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(a_reg, 1, comptime(n - 1), 0)
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     for i in range(n - 2):
@@ -790,7 +749,8 @@ def cntrl_adder_ripple_cuccaro_mod[n: nat](
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(
         a_reg, comptime(min(1, n - 1)), comptime(max(0, n - 2)), 1
     )
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Forward n-2 Toffoli ladder
@@ -887,7 +847,8 @@ def cntrl_adder_ripple_cuccaro_mod_dagger[n: nat](
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(
         a_reg, comptime(min(1, n - 1)), comptime(max(0, n - 2)), 1
     )
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Reverse n-2 Toffoli ladders
@@ -984,7 +945,8 @@ def cntrl_adder_ripple_cuccaro_carry_out[n: nat](
     # Forward n-1 CX ladder
     cx(a_reg[1], ancilla)
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(a_reg, 1, comptime(n - 1), 0)
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Forward n-1 Toffoli ladder
@@ -1091,7 +1053,8 @@ def _cntrl_adder_ripple_cuccaro_carry_out_dagger_impl[n: nat](
     # Forward n-1 CX ladder
     cx(a_reg[1], ancilla)
     cx_p, cx_q, cx_s = _unsafe_array_borrow_slice(a_reg, 1, comptime(n - 1), 0)
-    cx_ladder.descending_dagger(cx_q)
+    with dagger:
+        cx_ladder.descending(cx_q)
     _unsafe_array_unborrow_slice(a_reg, cx_p, cx_q, cx_s)
 
     # Forward n-1 Toffoli ladders

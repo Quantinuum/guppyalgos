@@ -1,17 +1,17 @@
 """CCU gates."""
 
-from guppylang import guppy
-from guppylang.std.builtins import array, control, nat
-from guppylang.std.quantum import qubit, s, sdg, angle, toffoli, cx, ry
-from .ccu_rel_phase import ccz_rel_phase, ccx_rel_phase, ccu_phase_correction
-from .cnx import cnx
-from .cnu import MultiCntrlFunctionParams
-
-
 from typing import no_type_check
 
+from guppylang import guppy
+from guppylang.std.builtins import array, control, nat
+from guppylang.std.quantum import angle, cx, qubit, ry, s, sdg, toffoli
 
-@guppy
+from .ccu_rel_phase import ccu_phase_correction, ccx_rel_phase, ccz_rel_phase
+from .cnu import MultiCntrlFunctionParams
+from .cnx import cnx
+
+
+@guppy(unitary=True)
 @no_type_check
 def ccx(control1: qubit, control2: qubit, target: qubit) -> None:
     """CCX gate implementation.
@@ -38,22 +38,22 @@ def ccx(control1: qubit, control2: qubit, target: qubit) -> None:
     ccu_phase_correction(control1, control2)
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def ccy(control1: qubit, control2: qubit, target: qubit) -> None:
     """CCY gate implementation.
 
     .. code-block:: text
 
-                                                                         ┌───┐
-        control1:  ——──────────────────────■─────—──────────────■────■───┤ T ├───■──
-                                          │                     │    │   └───┘   │
-                                          │             ┌───┐   │  ┌─┴─┐┌─────┐┌─┴─┐
-        control2:  ───────────■───────────┼─────────■───┤ T ├───┼──┤ X ├┤ Tdg ├┤ X ├─
-                              │           │         │   └───┘   │  └───┘└─────┘└───┘
-                  ┌───┐┌───┐┌─┴─┐┌─────┐┌─┴─┐┌───┐┌─┴─┐┌─────┐┌─┴─┐┌───┐┌───┐┌─────┐
-        target:   ┤ S ├┤ H ├┤ X ├┤ Tdg ├┤ X ├┤ T ├┤ X ├┤ Tdg ├┤ X ├┤ T ├┤ H ├┤ Sdg ├
-                  └───┘└───┘└───┘└─────┘└───┘└───┘└───┘└─────┘└───┘└───┘└───┘└─────┘
+                                                                           ┌───┐
+        control1: ──────────────────────────■─────────────────────■────■───┤ T ├───■──
+                                            │                     │    │   └───┘   │
+                                            │             ┌───┐   │  ┌─┴─┐┌─────┐┌─┴─┐
+        control2: ──────────────■───────────┼─────────■───┤ T ├───┼──┤ X ├┤ Tdg ├┤ X ├─
+                                │           │         │   └───┘   │  └───┘└─────┘└───┘
+                  ┌─────┐┌───┐┌─┴─┐┌─────┐┌─┴─┐┌───┐┌─┴─┐┌─────┐┌─┴─┐┌───┐┌───┐┌───┐
+        target:   ┤ Sdg ├┤ H ├┤ X ├┤ Tdg ├┤ X ├┤ T ├┤ X ├┤ Tdg ├┤ X ├┤ T ├┤ H ├┤ S ├───
+                  └─────┘└───┘└───┘└─────┘└───┘└───┘└───┘└─────┘└───┘└───┘└───┘└───┘
 
     Args:
         target: The target qubit.
@@ -61,12 +61,12 @@ def ccy(control1: qubit, control2: qubit, target: qubit) -> None:
         control2: The second control qubit.
 
     """
-    s(target)
-    ccx(control1, control2, target)
     sdg(target)
+    ccx(control1, control2, target)
+    s(target)
 
 
-@guppy
+@guppy(unitary=True)
 @no_type_check
 def ccz(control1: qubit, control2: qubit, target: qubit) -> None:
     """CCZ gate implementation.

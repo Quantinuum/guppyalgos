@@ -1,19 +1,18 @@
 """Pauli Exponential Gadget Implementation."""
 
 from __future__ import annotations
-from guppylang import comptime, guppy
 
-from guppylang.std.builtins import array, nat, dagger
+from typing import no_type_check
+
+import zixy.qubit.pauli as zqp
+from guppylang import comptime, guppy
+from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
-from guppylang.std.quantum import qubit, rz, crz
+from guppylang.std.builtins import array, dagger, nat
+from guppylang.std.quantum import crz, qubit, rz
 
 from guppyalgos.primitives.pauli import pauli_to_z_basis
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
-
-import zixy.qubit.pauli as zqp
-from typing import no_type_check
-
-from guppylang.defs import GuppyFunctionDefinition
 
 
 def pauli_exp[n_state_q: nat](
@@ -88,7 +87,8 @@ def pauli_exp[n_state_q: nat](
         rz_method(qubit_subset[comptime(len(pauli_indices) - 1)], angle)
 
         if len(qubit_subset) > 1:
-            ladder.ascending_dagger(qubit_subset)
+            with dagger:
+                ladder.ascending(qubit_subset)
 
         for i in range(comptime(len(pauli_indices))):
             qreg.put(qubit_subset.take(i), indices[i])
@@ -176,7 +176,8 @@ def cntrl_pauli_exp[n_state_q: nat](
         )
 
         if len(qubit_subset) > 1:
-            ladder.ascending_dagger(qubit_subset)
+            with dagger:
+                ladder.ascending(qubit_subset)
 
         for i in range(comptime(len(pauli_indices))):
             qreg.put(qubit_subset.take(i), indices[i])

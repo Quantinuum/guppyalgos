@@ -11,6 +11,8 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx_cca import cnx_cca_logdep
 from guppyalgos.primitives.subroutines.ladders.toffoli_ladder import (
     ToffoliLadderLog,
     log_toffoli_ladder_num_ancilla,
+    toffoli_ladder_log_ascending_dagger,
+    toffoli_ladder_log_ascending_dagger_with_cca,
 )
 
 
@@ -112,9 +114,9 @@ def cnx_ladder_logdepth(
         rest = list(taken)
         if inverse:
             if rest:
-                ladder.ascending_dagger_with_cca(middle, rest)
+                toffoli_ladder_log_ascending_dagger_with_cca(middle, rest)
             else:
-                ladder.ascending_dagger(middle)
+                toffoli_ladder_log_ascending_dagger(middle)
         elif rest:
             ladder.ascending_with_cca(middle, rest)
         else:
