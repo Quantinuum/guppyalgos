@@ -9,22 +9,17 @@ import pytest
 import zixy.qubit.pauli as zqp
 from guppylang import guppy
 from guppylang.std.builtins import array
-from guppylang.std.debug import state_output
-from guppylang.std.quantum import discard_array, h, qubit
+from guppylang.std.quantum import qubit
 from scipy.linalg import expm
 
 from guppyalgos.algorithms.time_evolution.trotter import (
-    cntrl_trotter_higher_order,
     suzuki_sequence,
     trotter_higher_order,
 )
 from guppyalgos.testing import (
-    assert_allclose_ignorephase,
-    get_statevector,
+    assert_unitary_modifiers,
     get_unitary,
-    get_unitary_projected,
 )
-from guppyalgos.utils import qarray
 
 
 def _sequence_matrix(
@@ -35,7 +30,6 @@ def _sequence_matrix(
     terms: list[zqp.RealTerm] = list(  # ty: ignore[invalid-assignment]
         ham_op.to_terms()
     )
-    terms = [term for term in terms if not term.string.is_identity()]
     unitary = np.eye(2 ** len(ham_op.qubits), dtype=np.complex128)
 
     for term_index, time_factor in suzuki_sequence(len(terms), order):
@@ -59,23 +53,28 @@ def _higher_order_unitary(
     return get_unitary(main, 1)
 
 
-@pytest.mark.parametrize("order", [2, 4])
-def test_higher_order_trotter_matches_suzuki_formula(order: int) -> None:
+@pytest.mark.parametrize(
+    ("order", "paulis"),
+    [
+        (2, "(0.5, Z0), (0.1, X0)"),
+        (4, "(0.5, Z0), (0.1, X0)"),
+        (4, "(0.5, I0)"),
+    ],
+)
+def test_higher_order_trotter_modifiers(order: int, paulis: str) -> None:
     """Check generated circuits against the corresponding matrix recursion."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+    ham_op = zqp.RealTermSum.from_str(paulis)
     time_step = 0.3
-    n_state_qubits = 1
-    trotter_step = trotter_higher_order(ham_op, n_state_qubits, order)
+    trotter_step = trotter_higher_order(ham_op, 1, order)
 
-    @guppy
+    @guppy(unitary=True)
     @no_type_check
-    def main(state_qreg: array[qubit, n_state_qubits]) -> None:
-        trotter_step(state_qreg, time_step)
+    def circuit(qs: array[qubit, 1]) -> None:
+        trotter_step(qs, time_step)
 
-    actual = get_unitary(main, n_state_qubits)
-    expected = _sequence_matrix(ham_op, time_step, order)
-
-    assert_allclose_ignorephase(actual, expected)
+    assert_unitary_modifiers(
+        circuit, 1, expected_unitary=_sequence_matrix(ham_op, time_step, order)
+    )
 
 
 @pytest.mark.parametrize(
@@ -128,80 +127,3 @@ def test_higher_order_trotter_rejects_invalid_order(order: object) -> None:
 
     with pytest.raises(ValueError, match="even integer"):
         trotter_higher_order(ham_op, 1, order)
-
-
-def test_higher_order_trotter_omits_identity_only_hamiltonian() -> None:
-    """An uncontrolled identity Hamiltonian produces a no-op up to global phase."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, I0)")
-    trotter_step = trotter_higher_order(ham_op, 1, 4)
-
-    @guppy
-    @no_type_check
-    def main(state_qreg: array[qubit, 1]) -> None:
-        trotter_step(state_qreg, 0.3)
-
-    actual = get_unitary(main, 1)
-    np.testing.assert_allclose(actual, np.eye(2), atol=1e-8)
-
-
-def test_cntrl_higher_order_trotter_blocks_match_formula() -> None:
-    """Check inactive, off-diagonal, and active blocks of a fourth-order step."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
-    time_step = 0.3
-    order = 4
-    controlled_step = cntrl_trotter_higher_order(ham_op, 1, order)
-
-    @guppy
-    @no_type_check
-    def main(control_qreg: array[qubit, 1], state_qreg: array[qubit, 1]) -> None:
-        controlled_step(control_qreg[0], state_qreg, time_step)
-        state_output("control", control_qreg)
-
-    block_00 = get_unitary_projected(
-        main, 1, {"control": [False]}, {"control": [False]}
-    )
-    block_01 = get_unitary_projected(main, 1, {"control": [False]}, {"control": [True]})
-    block_10 = get_unitary_projected(main, 1, {"control": [True]}, {"control": [False]})
-    block_11 = get_unitary_projected(main, 1, {"control": [True]}, {"control": [True]})
-
-    identity = np.eye(2, dtype=np.complex128)
-    zero = np.zeros((2, 2), dtype=np.complex128)
-    expected_active = _sequence_matrix(ham_op, time_step, order)
-    assert_allclose_ignorephase(block_00, identity)
-    np.testing.assert_allclose(block_01, zero, atol=1e-8)
-    np.testing.assert_allclose(block_10, zero, atol=1e-8)
-    assert_allclose_ignorephase(block_11, expected_active)
-
-
-def test_cntrl_higher_order_trotter_retains_identity_phase() -> None:
-    """Check identity terms kick back their phase onto the control branch."""
-    coefficient = 0.5
-    time_step = 0.7
-    ham_op = zqp.RealTermSum.from_str(f"({coefficient}, I0)")
-    controlled_step = cntrl_trotter_higher_order(ham_op, 1, 4)
-
-    @guppy
-    @no_type_check
-    def main() -> None:
-        control_qreg = qarray(1)
-        state_qreg = qarray(1)
-        h(control_qreg[0])
-        controlled_step(control_qreg[0], state_qreg, time_step)
-        state_output("result_state", control_qreg[0], state_qreg[0])
-        discard_array(control_qreg)
-        discard_array(state_qreg)
-
-    actual = get_statevector(main, 2)
-    expected_phase = np.exp(-0.5j * np.pi * coefficient * time_step)
-    expected = np.array([1.0, expected_phase, 0.0, 0.0]) / np.sqrt(2)
-    assert_allclose_ignorephase(actual, expected)
-    np.testing.assert_allclose(actual[1] / actual[0], expected_phase, atol=1e-8)
-
-
-@pytest.mark.parametrize("order", [1, 3, True])
-def test_cntrl_higher_order_trotter_rejects_invalid_order(order: object) -> None:
-    """The controlled factory enforces the same even-order contract."""
-    ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
-
-    with pytest.raises(ValueError, match="even integer"):
-        cntrl_trotter_higher_order(ham_op, 1, order)

@@ -17,7 +17,11 @@ from guppyalgos.algorithms.time_evolution.trotter import (
     trotter_first_order,
     trotter_higher_order,
 )
-from guppyalgos.testing import assert_allclose_ignorephase, get_unitary
+from guppyalgos.testing import (
+    assert_allclose_ignorephase,
+    assert_unitary_modifiers,
+    get_unitary,
+)
 from guppyalgos.utils import trotter_step_matrix
 
 
@@ -89,3 +93,19 @@ def test_ham_sim_trotter_higher_order_matches_exact_evolution() -> None:
     exact = expm(-0.5j * np.pi * (n_steps * time_step) * hamiltonian_matrix)
 
     assert_allclose_ignorephase(actual, exact, threshold=1e-6)
+
+
+@pytest.mark.parametrize("n_steps", [0, 1, 3])
+def test_ham_sim_trotter_inherits_unitary_modifiers(n_steps: int) -> None:
+    """Modify repeated noncommuting evolution with a signed timestep."""
+    hamiltonian = zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0), (0.2, I0)")
+    time_step = -0.17
+    step = trotter_first_order(hamiltonian, 1)
+
+    @guppy(unitary=True)
+    @no_type_check
+    def circuit(qs: array[qubit, 1]) -> None:
+        ham_sim_trotter(qs, step, n_steps, time_step)
+
+    expected = matrix_power(trotter_step_matrix(hamiltonian, time_step), n_steps)
+    assert_unitary_modifiers(circuit, 1, expected_unitary=expected)
