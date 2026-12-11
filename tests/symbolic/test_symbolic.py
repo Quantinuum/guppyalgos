@@ -53,6 +53,7 @@ from guppyalgos.primitives.arithmetic import (
 from guppyalgos.primitives.arithmetic.adder.bit_adders import full_adder, half_adder
 from guppyalgos.primitives.arithmetic.comparator import (
     comparator_ripple_cuccaro,
+    comparator_ripple_gidney,
     comparator_vandaele,
     partial_comparator_ripple_cuccaro,
 )
@@ -610,6 +611,7 @@ CASES: list[tuple] = [
     ),
     (hamming_weight, "nn", xor_hamming_weight, SIZES[1:], (), lambda n: n),
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
+    (comparator_ripple_gidney, "nnq", less, SIZES, (), lambda n: n, 2),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
     (
