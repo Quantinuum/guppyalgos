@@ -9,7 +9,7 @@ from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import crz, qubit, rz
 
 from guppyalgos.algorithms.time_evolution.trotter.trotter_sequence import (
-    cntrl_trotter_from_sequence,
+    _legacy_controlled_trotter_from_sequence,
     trotter_from_sequence,
 )
 from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
@@ -137,7 +137,7 @@ def cntrl_trotter_higher_order[n_state_q: nat](
         hamiltonian.to_terms()
     )
     sequence = suzuki_sequence(len(ham_terms), order)
-    return cntrl_trotter_from_sequence(
+    return _legacy_controlled_trotter_from_sequence(
         ham_terms,
         sequence,
         n_state_qubits,
