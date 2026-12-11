@@ -15,25 +15,22 @@ from guppylang.std.quantum import discard_array, h
 from scipy.linalg import expm
 from selene_sim import Quest
 
-from guppyalgos.primitives.pauli.pauli_exp import pauli_exp
+from guppyalgos.primitives.pauli.pauli_exp import pauli_exp_depth1
 from guppyalgos.primitives.rotations import (
     comparator_based_rz_cascade,
     n_comparator_based_rz_cascade_ancillas,
 )
-from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 from guppyalgos.primitives.utilities.gates import transversal
 from guppyalgos.testing import assert_allclose_ignorephase
 from guppyalgos.utils import qarray
 
 
-def pauli_exp_test_fn(
-    paulis: zqp.String, n_state_qubits: int, cx_ladder: type[Ladder]
-) -> None:
+def pauli_exp_test_fn(paulis: zqp.String, n_state_qubits: int) -> None:
     """Test the pauli exponential comparator rz implementation."""
     epsilon = 0.001
     rus_rz = comparator_based_rz_cascade(epsilon)
 
-    pauli_g = pauli_exp(paulis, n_state_qubits, cx_ladder, rus_rz)
+    pauli_g = pauli_exp_depth1(paulis, n_state_qubits, rus_rz)
 
     theta = 0.7
 
@@ -47,7 +44,7 @@ def pauli_exp_test_fn(
         discard_array(state_qreg)
 
     n_rz_ancillas = n_comparator_based_rz_cascade_ancillas(epsilon)
-    n_sim_qubits = n_state_qubits + n_rz_ancillas
+    n_sim_qubits = 2 * n_state_qubits + n_rz_ancillas
 
     em_result = main.emulator(n_sim_qubits).with_seed(1).run()
     states = Quest.extract_states_dict(em_result.results[0])
@@ -65,9 +62,9 @@ def pauli_exp_test_fn(
 
 
 @pytest.mark.parametrize(
-    ("p_str", "n_state_qubits", "cx_ladder"),
+    ("p_str", "n_state_qubits"),
     [
-        (pauli_str, n_qubits, cx_method)
+        (pauli_str, n_qubits)
         for pauli_str in [
             "X0 Y1",
             "Y0 Z1",
@@ -75,14 +72,12 @@ def pauli_exp_test_fn(
             "X0 X1",
         ]
         for n_qubits in [2]
-        for cx_method in [CXLadderLog]
     ],
 )
 def test_pauli_exp_2q(
     p_str: str,
     n_state_qubits: int,
-    cx_ladder: type[Ladder],
 ) -> None:
     """Test 2-qubit pauli exponentials over various pauli strings and methods."""
     paulis = zqp.String.from_str(p_str, n_state_qubits)
-    pauli_exp_test_fn(paulis, n_state_qubits, cx_ladder)
+    pauli_exp_test_fn(paulis, n_state_qubits)
