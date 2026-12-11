@@ -59,8 +59,8 @@ from guppyalgos.primitives.arithmetic.comparator import (
     partial_comparator_ripple_cuccaro,
 )
 from guppyalgos.primitives.arithmetic.hamming_weight import (
-    hamming_weight_func,
-    hamming_weight_func_inv,
+    hamming_weight,
+    hamming_weight_uncompute,
 )
 from guppyalgos.primitives.arithmetic.incrementer.incrementer_cca import (
     cca_incrementer,
@@ -328,16 +328,15 @@ def lookup(index, target):
 # components that the library's factories build from classical data
 
 
-def hamming_weight(n):
+def hamming_weight_xor(n):
     """Return a circuit that XORs the Hamming weight of ``m`` into ``w``."""
-    compute, uncompute = hamming_weight_func(n), hamming_weight_func_inv(n)
 
     @guppy
     def f(m: array[qubit, n], w: array[qubit, n]) -> None:
-        weight, junk = compute(m)
+        weight, junk = hamming_weight(m)
         for i in range(len(weight)):
             cx(weight[i], w[i])
-        uncompute(m, weight, junk)
+        hamming_weight_uncompute(m, weight, junk)
 
     return f
 
@@ -570,7 +569,7 @@ CASES: list[tuple] = [
         (),
         None,
     ),
-    (hamming_weight, "nn", xor_hamming_weight, SIZES[1:], (), lambda n: n),
+    (hamming_weight_xor, "nn", xor_hamming_weight, SIZES[1:], (), lambda n: n),
     (comparator_ripple_cuccaro, "nnq", less, SIZES, (), 1),
     (partial_comparator, "nnq", less, SIZES, (), 2),  # its ancilla and its target
     (comparator_vandaele, "nnq", less, SIZES, (), 0),
