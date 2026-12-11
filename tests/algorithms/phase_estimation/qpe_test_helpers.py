@@ -8,7 +8,7 @@ import numpy as np
 from guppylang import comptime, guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle, pi
-from guppylang.std.builtins import array, dagger, nat, output
+from guppylang.std.builtins import Unitary, array, control, dagger, nat, output
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import (
     collect_measurements,
@@ -228,9 +228,7 @@ def make_simple_qpe_kickback_program[n_state: nat](
 
 
 def make_trotter_power_oracle[n_trotter_state: nat](
-    controlled_step: GuppyFunctionDefinition[
-        [qubit, array[qubit, n_trotter_state], float], None
-    ],
+    trotter_step: Unitary[[array[qubit, n_trotter_state], float], None],
     time_step: float,
     n_state_qubits: int,
 ) -> GuppyFunctionDefinition[[qubit, array[qubit, n_trotter_state], int], None]:
@@ -239,12 +237,13 @@ def make_trotter_power_oracle[n_trotter_state: nat](
     @guppy
     @no_type_check
     def power_oracle(
-        control: qubit,
+        flag: qubit,
         state_reg: array[qubit, n_state_qubits],
         power: int,
     ) -> None:
         for _ in range(power):
-            controlled_step(control, state_reg, time_step)
+            with control(flag):
+                trotter_step(state_reg, time_step)
 
     return power_oracle
 

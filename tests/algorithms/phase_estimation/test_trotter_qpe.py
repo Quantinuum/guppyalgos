@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 from pytest_lazy_fixtures import lf as lazy_fixture
 from selene_sim import Quest
 
-from guppyalgos.algorithms.time_evolution.trotter import cntrl_trotter_first_order
+from guppyalgos.algorithms.time_evolution.trotter import trotter_first_order
 from guppyalgos.testing import assert_allclose_ignorephase
 from guppyalgos.utils import phase_distance_mod_2, trotterized_eigenphases
 from tests.algorithms.phase_estimation.qpe_test_helpers import (
@@ -67,11 +67,11 @@ def test_trotter_qpe_rz_toy_model_exact_numerics(
     # implement the same single-eigenphase kickback used in the exact Rz tests.
     time_step = -4 * phi
     ham_op = zqp.RealTermSum.from_str("(0.5, Z0)")
-    controlled_step = cntrl_trotter_first_order(ham_op, 1)
+    trotter_step = trotter_first_order(ham_op, 1)
     ground_phase = phi % 2
     excited_phase = (-phi) % 2
     state_preparation = make_ry_state(float(eigenmix))
-    power_oracle = make_trotter_power_oracle(controlled_step, time_step, 1)
+    power_oracle = make_trotter_power_oracle(trotter_step, time_step, 1)
     diagnostic_program = make_trotter_qpe_diagnostic_program(
         n_ancilla,
         1,
@@ -145,9 +145,9 @@ def _assert_trotter_qpe_resolves_trotterized_phase(
 ) -> None:
     """Check that QPE resolves an eigenphase of the implemented Trotter step."""
     n_state_qubits = len(ham_op.qubits)
-    controlled_step = cntrl_trotter_first_order(ham_op, n_state_qubits)
+    trotter_step = trotter_first_order(ham_op, n_state_qubits)
     power_oracle = make_trotter_power_oracle(
-        controlled_step,
+        trotter_step,
         time_step,
         n_state_qubits,
     )
