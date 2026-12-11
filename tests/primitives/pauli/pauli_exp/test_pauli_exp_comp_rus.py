@@ -6,7 +6,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.std.angles import angle
 from guppylang.std.builtins import comptime
@@ -27,7 +27,7 @@ from guppyalgos.utils import qarray
 
 
 def pauli_exp_test_fn(
-    paulis: zqp.String, n_state_qubits: int, cx_ladder: type[Ladder]
+    paulis: zqo.String, n_state_qubits: int, cx_ladder: type[Ladder]
 ) -> None:
     """Test the pauli exponential comparator rz implementation."""
     epsilon = 0.001
@@ -84,5 +84,5 @@ def test_pauli_exp_2q(
     cx_ladder: type[Ladder],
 ) -> None:
     """Test 2-qubit pauli exponentials over various pauli strings and methods."""
-    paulis = zqp.String.from_str(p_str, n_state_qubits)
+    paulis = zqo.String.from_str(p_str, n_state_qubits)
     pauli_exp_test_fn(paulis, n_state_qubits, cx_ladder)

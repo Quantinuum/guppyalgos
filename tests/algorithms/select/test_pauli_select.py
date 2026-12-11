@@ -1,11 +1,10 @@
 """Tests for pauli select."""
 
-from collections.abc import Iterable
 from math import ceil, log2
-from typing import cast, no_type_check
+from typing import no_type_check
 
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.emulator import EmulatorResult
 from guppylang.std.angles import angle
@@ -26,7 +25,7 @@ from guppyalgos.utils import int_to_bits, qarray
 
 
 def run_uniform_pauli_select_unary_iteration(
-    pauli_strings: zqp.Strings,
+    pauli_strings: zqo.Strings,
     n_index_qubits: int,
     n_state_qubits: int,
     ryangle: float,
@@ -76,7 +75,7 @@ def test_pauli_select_unary_iteration(
     paulis, then assert that for each index bitstring, the projected state on the main
     register is the same as having applied the relevant pauli on a single register.
     """
-    pauli_strings = zqp.Strings.from_str(pauli_list_str, n_state_qubits)
+    pauli_strings = zqo.Strings.from_str(pauli_list_str, n_state_qubits)
     n_index_qubits = ceil(log2(len(pauli_strings)))
 
     res = run_uniform_pauli_select_unary_iteration(
@@ -89,7 +88,7 @@ def test_pauli_select_unary_iteration(
     index_qubits = spec_qubits_dict["index"]
 
     def make_solo_pauli_state(
-        pauli_string: zqp.String, n_state_qubits: int
+        pauli_string: zqo.String, n_state_qubits: int
     ) -> SeleneQuestState:
         pauli_func = pauli_to_gate(pauli_string, n_state_qubits)
 
@@ -109,7 +108,7 @@ def test_pauli_select_unary_iteration(
         )["state"]
 
     # test that every index bitstring has had the correct pauli applied
-    for i, pauli in enumerate(cast(Iterable[zqp.String], pauli_strings)):
+    for i, pauli in enumerate(pauli_strings):
         # get state attached to index bitstring
         non_work_state.specified_qubits = index_qubits  # project on index
         bitstring = int_to_bits(i, n_index_qubits)

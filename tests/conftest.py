@@ -33,210 +33,210 @@ def _render_guppy_error(err: GuppyError) -> None:
 
 ###### ZIXY OPERATOR FIXTURES ######
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 
 # 1-qubit hermitian (real) operators
 @pytest.fixture()
-def ham_1q_posreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.1, X0), (0.4, Y0)")
+def ham_1q_posreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.1, X0), (0.4, Y0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_1() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.3, Y0), (0.2, X0)")
+def ham_1q_posreal_1() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.3, Y0), (0.2, X0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_2() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
+def ham_1q_posreal_2() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, Z0), (0.1, X0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_3() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, Y0), (0.1, Z0)")
+def ham_1q_posreal_3() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, Y0), (0.1, Z0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_4() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.3, I0), (0.2, X0)")
+def ham_1q_posreal_4() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.3, I0), (0.2, X0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_5() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, I0), (0.1, X0)")
+def ham_1q_posreal_5() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, I0), (0.1, X0)")
 
 
 @pytest.fixture()
-def ham_1q_posreal_6() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, Y0), (0.1, I0)")
+def ham_1q_posreal_6() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, Y0), (0.1, I0)")
 
 
 @pytest.fixture()
-def ham_1q_negreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(-0.1, X0), (-0.4, Z0)")
+def ham_1q_negreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(-0.1, X0), (-0.4, Z0)")
 
 
 # 1-qubit non-hermitian (imaginary) operators
 @pytest.fixture()
-def ham_1q_posimaginary_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(0.1j, X0), (0.4j, Y0)")
+def ham_1q_posimaginary_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(0.1j, X0), (0.4j, Y0)")
 
 
 @pytest.fixture()
-def ham_1q_negimaginary_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(-0.3j, Y0), (-0.2j, X0)")
+def ham_1q_negimaginary_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(-0.3j, Y0), (-0.2j, X0)")
 
 
 # 2-qubit hermitian (real) operators
 @pytest.fixture()
-def ham_2q_posreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, Z0 X1), (0.1, X0 Z1)")
+def ham_2q_posreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, Z0 X1), (0.1, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_posreal_1() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.3, Y0 Z1), (0.2, X0 X1)")
+def ham_2q_posreal_1() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.3, Y0 Z1), (0.2, X0 X1)")
 
 
 @pytest.fixture()
-def ham_2q_posreal_2() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, Y0 Y1), (0.1, X0 Z1)")
+def ham_2q_posreal_2() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, Y0 Y1), (0.1, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_posreal_3() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, I0), (0.1, X0 Z1)")
+def ham_2q_posreal_3() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, I0), (0.1, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_posreal_4() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(0.5, I0), (0.1, X0 Z1)")
+def ham_2q_posreal_4() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(0.5, I0), (0.1, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_negreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(-0.5, Z0 X1), (-0.1, X0 Z1)")
+def ham_2q_negreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(-0.5, Z0 X1), (-0.1, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_negreal_1() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str("(-0.3, Y0 Z1), (-0.2, X0 X1)")
+def ham_2q_negreal_1() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str("(-0.3, Y0 Z1), (-0.2, X0 X1)")
 
 
 # 2-qubit non-hermitian
 @pytest.fixture()
-def ham_2q_posimaginary_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(0.5j, Z0 X1), (0.1j, X0 Z1)")
+def ham_2q_posimaginary_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(0.5j, Z0 X1), (0.1j, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_posimaginary_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(0.3j, Y0 Z1), (0.2j, X0 X1)")
+def ham_2q_posimaginary_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(0.3j, Y0 Z1), (0.2j, X0 X1)")
 
 
 @pytest.fixture()
-def ham_2q_negimaginary_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(-0.5j, Z0 X1), (-0.1j, X0 Z1)")
+def ham_2q_negimaginary_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(-0.5j, Z0 X1), (-0.1j, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_negimaginary_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(-0.3j, Y0 Z1), (-0.2j, X0 X1)")
+def ham_2q_negimaginary_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(-0.3j, Y0 Z1), (-0.2j, X0 X1)")
 
 
 @pytest.fixture()
-def ham_2q_mixed_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(0.7, Z0 X1), (-0.9j, X0 Z1)")
+def ham_2q_mixed_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(0.7, Z0 X1), (-0.9j, X0 Z1)")
 
 
 @pytest.fixture()
-def ham_2q_mixed_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str("(0.7, Y0 Z1), (-0.8j, X0 X1)")
+def ham_2q_mixed_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str("(0.7, Y0 Z1), (-0.8j, X0 X1)")
 
 
 # 3-qubit hermitian (real) operators
 @pytest.fixture()
-def ham_3q_posreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str(
+def ham_3q_posreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str(
         "(0.5, Z0 X1 Y2), (0.1, X0 Z1 Z2), (0.2, Y0 Y1 X2), (0.3, X0 X1 Y2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_posreal_1() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str(
+def ham_3q_posreal_1() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str(
         "(0.5, Y0 Z1 X2), (0.1, X0 X1 Z2), (0.2, Y0 Y1 Y2), (0.3, X0 Z1 X2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_negreal_0() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str(
+def ham_3q_negreal_0() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str(
         "(-0.5, Z0 X1 Y2), (-0.1, X0 Z1 Z2), (-0.2, Y0 Y1 X2), (-0.3, X0 X1 Y2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_negreal_1() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str(
+def ham_3q_negreal_1() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str(
         "(-0.5, Y0 Z1 X2), (-0.1, X0 X1 Z2), (-0.2, Y0 Y1 Y2), (-0.3, X0 Z1 X2)"
     )
 
 
 # 3-qubit non-hermitian
 @pytest.fixture()
-def ham_3q_posimaginary_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str(
+def ham_3q_posimaginary_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str(
         "(0.5j, Z0 X1 Y2), (0.1j, X0 Z1 Z2), (0.2j, Y0 Y1 X2), (0.3j, X0 X1 Y2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_posimaginary_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str(
+def ham_3q_posimaginary_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str(
         "(0.5j, Y0 Z1 X2), (0.1j, X0 X1 Z2), (0.2j, Y0 Y1 Y2), (0.3j, X0 Z1 X2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_negimaginary_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str(
+def ham_3q_negimaginary_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str(
         "(-0.5j, Z0 X1 Y2), (-0.1j, X0 Z1 Z2), (-0.2j, Y0 Y1 X2), (-0.3j, X0 X1 Y2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_negimaginary_1() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str(
+def ham_3q_negimaginary_1() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str(
         "(-0.5j, Y0 Z1 X2), (-0.1j, X0 X1 Z2), (-0.2j, Y0 Y1 Y2), (-0.3j, X0 Z1 X2)"
     )
 
 
 @pytest.fixture()
-def ham_3q_mixed_0() -> zqp.ComplexTermSum:
-    return zqp.ComplexTermSum.from_str(
+def ham_3q_mixed_0() -> zqo.ComplexTermSum:
+    return zqo.ComplexTermSum.from_str(
         "(0.5, Z0 X1 Y2), (0.1, X0 Z1 Z2), (0.7j, Y0 Y1 X2), (-0.6j, X0 X1 Y2)"
     )
 
 
 @pytest.fixture()
-def ham_commuting_comp_basis_example_0() -> tuple[zqp.RealTermSum, float]:
+def ham_commuting_comp_basis_example_0() -> tuple[zqo.RealTermSum, float]:
     """Small commuting Hamiltonian diagonal in the computational basis."""
-    return zqp.RealTermSum.from_str("(0.5, Z0), (0.25, Z1), (0.25, Z0 Z1)"), -1.5
+    return zqo.RealTermSum.from_str("(0.5, Z0), (0.25, Z1), (0.25, Z0 Z1)"), -1.5
 
 
 @pytest.fixture()
-def ham_commuting_comp_basis_example_1() -> tuple[zqp.RealTermSum, float]:
+def ham_commuting_comp_basis_example_1() -> tuple[zqo.RealTermSum, float]:
     """Small commuting Hamiltonian diagonal in the computational basis."""
-    return zqp.RealTermSum.from_str("(0.4, Z0), (-0.2, Z1), (0.1, Z0 Z1)"), 0.8
+    return zqo.RealTermSum.from_str("(0.4, Z0), (-0.2, Z1), (0.1, Z0 Z1)"), 0.8
 
 
 @pytest.fixture()
-def ham_commuting_comp_basis_example_2() -> tuple[zqp.RealTermSum, float]:
+def ham_commuting_comp_basis_example_2() -> tuple[zqo.RealTermSum, float]:
     """Three-qubit commuting Hamiltonian diagonal in the computational basis."""
     return (
-        zqp.RealTermSum.from_str(
+        zqo.RealTermSum.from_str(
             "(0.5, Z0), (-0.25, Z1), (0.125, Z2), (0.25, Z0 Z1), (-0.125, Z1 Z2)"
         ),
         -1.5,
@@ -244,42 +244,42 @@ def ham_commuting_comp_basis_example_2() -> tuple[zqp.RealTermSum, float]:
 
 
 @pytest.fixture()
-def ham_noncommuting_example_0() -> tuple[zqp.RealTermSum, float]:
+def ham_noncommuting_example_0() -> tuple[zqo.RealTermSum, float]:
     """Notebook noncommuting Hamiltonian paired with its example timestep."""
     return (
-        zqp.RealTermSum.from_str("(0.6708203932499369, X0), (-1.3416407864998738, Z0)"),
+        zqo.RealTermSum.from_str("(0.6708203932499369, X0), (-1.3416407864998738, Z0)"),
         1.0,
     )
 
 
 @pytest.fixture()
 def ham_1q_mixedreal_0(
-    ham_noncommuting_example_0: tuple[zqp.RealTermSum, float],
-) -> zqp.RealTermSum:
+    ham_noncommuting_example_0: tuple[zqo.RealTermSum, float],
+) -> zqo.RealTermSum:
     """One-qubit Hermitian Hamiltonian with mixed-sign coefficients."""
     return ham_noncommuting_example_0[0]
 
 
 @pytest.fixture()
 def ham_2q_mixedreal_0(
-    ham_commuting_comp_basis_example_1: tuple[zqp.RealTermSum, float],
-) -> zqp.RealTermSum:
+    ham_commuting_comp_basis_example_1: tuple[zqo.RealTermSum, float],
+) -> zqo.RealTermSum:
     """Two-qubit Hermitian Hamiltonian with mixed-sign coefficients."""
     return ham_commuting_comp_basis_example_1[0]
 
 
 @pytest.fixture()
 def ham_noncommuting_example_1(
-    ham_1q_posreal_2: zqp.RealTermSum,
-) -> tuple[zqp.RealTermSum, float]:
+    ham_1q_posreal_2: zqo.RealTermSum,
+) -> tuple[zqo.RealTermSum, float]:
     """One-qubit noncommuting Hamiltonian paired with a representative timestep."""
     return ham_1q_posreal_2, 0.3
 
 
 @pytest.fixture()
 def ham_noncommuting_example_2(
-    ham_3q_posreal_0: zqp.RealTermSum,
-) -> tuple[zqp.RealTermSum, float]:
+    ham_3q_posreal_0: zqo.RealTermSum,
+) -> tuple[zqo.RealTermSum, float]:
     """Three-qubit noncommuting Hamiltonian paired with a representative timestep."""
     return ham_3q_posreal_0, 0.2
 
@@ -293,7 +293,7 @@ def ham_noncommuting_example_2(
 )
 def ham_commuting_comp_basis_fixture(
     request: Any,
-) -> tuple[zqp.RealTermSum, float]:
+) -> tuple[zqo.RealTermSum, float]:
     """Small commuting Hamiltonians diagonal in the computational basis."""
     return request.param
 
@@ -305,7 +305,7 @@ def ham_commuting_comp_basis_fixture(
         lazy_fixture("ham_noncommuting_example_2"),
     ]
 )
-def ham_noncommuting_fixture(request: Any) -> tuple[zqp.RealTermSum, float]:
+def ham_noncommuting_fixture(request: Any) -> tuple[zqo.RealTermSum, float]:
     """Small noncommuting Hamiltonians paired with example timesteps."""
     return request.param
 
@@ -334,7 +334,7 @@ def ham_noncommuting_fixture(request: Any) -> tuple[zqp.RealTermSum, float]:
         lazy_fixture("ham_3q_negreal_1"),
     ]
 )
-def op_hermitian_fixture(request: Any) -> zqp.RealTermSum:
+def op_hermitian_fixture(request: Any) -> zqo.RealTermSum:
     """Rupauli: parameterized hermitian operators."""
     return request.param
 
@@ -356,7 +356,7 @@ def op_hermitian_fixture(request: Any) -> zqp.RealTermSum:
         lazy_fixture("ham_3q_mixed_0"),
     ]
 )
-def op_nonhermitian_fixture(request: Any) -> zqp.ComplexTermSum:
+def op_nonhermitian_fixture(request: Any) -> zqo.ComplexTermSum:
     """Rupauli: parameterized nonhermitian operators."""
     return request.param
 
@@ -373,8 +373,8 @@ def op_fixture(request: Any) -> Any:
 
 
 @pytest.fixture()
-def ham_h2_sto3g_jw() -> zqp.RealTermSum:
-    return zqp.RealTermSum.from_str(
+def ham_h2_sto3g_jw() -> zqo.RealTermSum:
+    return zqo.RealTermSum.from_str(
         "(-0.05962058276034765, I0), (0.1757594291831968, Z0), (0.17575942918319679, Z1), (0.17001546439603182, Z0 Z1), "
         "(0.044917169890753894, X0 Y1 Y2 X3), (-0.044917169890753894, X0 X1 Y2 Y3), (-0.044917169890753894, Y0 Y1 X2 X3), "
         "(0.044917169890753894, Y0 X1 X2 Y3), (-0.23667117678035537, Z2), (0.12222714936261826, Z0 Z2), (0.16714431925337217, Z1 Z2), "

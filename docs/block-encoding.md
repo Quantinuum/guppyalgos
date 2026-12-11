@@ -74,7 +74,7 @@ The code below uses `multiplexor_prep` for the rotation and writes the two
 SELECT branches explicitly.
 
 ```{code-cell} ipython3
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.std.builtins import array, comptime, dagger
 from guppylang.std.quantum import cx, cy, qubit, toffoli, x
@@ -82,7 +82,7 @@ from guppylang.std.quantum import cx, cy, qubit, toffoli, x
 from guppyalgos.algorithms.block_encoding.lcu import LCU, LCUData
 from guppyalgos.algorithms.state_preparation import multiplexor_prep
 
-hamiltonian = zqp.RealTermSum.from_str("(0.6, X0), (0.4, Y0)", 1)
+hamiltonian = zqo.RealTermSum.from_str("(0.6, X0), (0.4, Y0)", 1)
 data = LCUData.from_hamiltonian(hamiltonian)
 prepare = multiplexor_prep(data.amplitudes)
 
@@ -259,7 +259,7 @@ from guppyalgos.primitives.gate_decompositions.and_op import (
 from guppyalgos.primitives.pauli import pauli_to_cntrl_gate
 
 terms = [
-    zqp.String.from_str(label, 2)
+    zqo.String.from_str(label, 2)
     for label in (
         "X0", "Y0", "Z0", "X1", "Y1", "Z1", "X0 X1", "Z0 Y1",
     )

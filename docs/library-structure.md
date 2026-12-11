@@ -85,12 +85,12 @@ the resulting step from an ordinary Guppy function:
 from guppylang import guppy
 from guppylang.std.builtins import array
 from guppylang.std.quantum import qubit
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 
 from guppyalgos.algorithms.time_evolution.trotter import trotter_first_order
 
 
-hamiltonian = zqp.RealTermSum.from_str(
+hamiltonian = zqo.RealTermSum.from_str(
     "(-0.5, Z0 X1), (-0.1, X0 Z1)"
 )
 trotter_step = trotter_first_order(hamiltonian, n_state_qubits=2)

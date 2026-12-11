@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import no_type_check
 
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -16,7 +16,7 @@ from guppyalgos.primitives.subroutines.ladders import CXLadderLog, Ladder
 
 
 def trotter_from_sequence[n_state_q: nat](
-    ham_terms: list[zqp.RealTerm],
+    ham_terms: list[zqo.RealTerm],
     sequence: list[tuple[int, float]],
     n_state_qubits: int,
     cx_ladder: type[Ladder] = CXLadderLog,
@@ -91,7 +91,7 @@ def trotter_from_sequence[n_state_q: nat](
 
 
 def cntrl_trotter_from_sequence[n_state_q: nat](
-    ham_terms: list[zqp.RealTerm],
+    ham_terms: list[zqo.RealTerm],
     sequence: list[tuple[int, float]],
     n_state_qubits: int,
     cx_ladder: type[Ladder] = CXLadderLog,

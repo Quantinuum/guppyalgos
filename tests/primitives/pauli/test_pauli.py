@@ -1,11 +1,10 @@
 """Tests for pauli utils."""
 
-from collections.abc import Iterable
-from typing import cast, no_type_check
+from typing import no_type_check
 
 import numpy as np
 import pytest
-import zixy.qubit.pauli as zqp
+import zixy.qubit.operator as zqo
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
@@ -32,7 +31,7 @@ from guppyalgos.utils import qarray
 def test_pauli_to_gate() -> None:
     """Test pauli_to__gate produces the same effect as manual."""
     inp_string = "X0 X1 X3, X1 Y2 Z3, X3, Y2 Z3"
-    pl = cast(Iterable[zqp.String], zqp.Strings.from_str(inp_string, 4))
+    pl = zqo.Strings.from_str(inp_string, 4)
 
     @guppy
     @no_type_check
@@ -90,7 +89,7 @@ def test_pauli_to_gate() -> None:
 def test_pauli_to_cntrl_gate() -> None:
     """Test pauli_to_cntrl_gate produces the same effect as manual."""
     inp_string = "X0 X1 X3, X1 Y2 Z3, X3, Y2 Z3"
-    pl = cast(Iterable[zqp.String], zqp.Strings.from_str(inp_string, 4))
+    pl = zqo.Strings.from_str(inp_string, 4)
 
     @guppy
     @no_type_check
@@ -166,7 +165,7 @@ def test_pauli_to_cntrl_gate_applies_phase_once() -> None:
     """Apply one coefficient phase to a controlled Pauli string."""
     coefficient_phase = 0.37
     controlled_pauli = pauli_to_cntrl_gate(
-        zqp.String.from_str("X0 Z1", 2), 2, coefficient_phase
+        zqo.String.from_str("X0 Z1", 2), 2, coefficient_phase
     )
 
     @guppy
@@ -210,7 +209,7 @@ def test_pauli_to_z_basis_modifiers(paulis: str) -> None:
         "Y": hadamard @ np.diag([1, -1j]),
         "Z": np.eye(2, dtype=np.complex128),
     }
-    pauli_string = zqp.String.from_str(paulis, 2)
+    pauli_string = zqo.String.from_str(paulis, 2)
     first, second = paulis.split()
     expected = np.kron(matrices[first[0]], matrices[second[0]])
     assert_unitary_modifiers(
@@ -220,8 +219,8 @@ def test_pauli_to_z_basis_modifiers(paulis: str) -> None:
 
 def test_composed_pauli_to_z_basis_modifiers() -> None:
     """Check composed modifiers for equal-size supports on different qubits."""
-    xy_basis = pauli_to_z_basis(zqp.String.from_str("X0 Y1"), 2)
-    yx_basis = pauli_to_z_basis(zqp.String.from_str("Y0 X1"), 2)
+    xy_basis = pauli_to_z_basis(zqo.String.from_str("X0 Y1"), 2)
+    yx_basis = pauli_to_z_basis(zqo.String.from_str("Y0 X1"), 2)
 
     @guppy(unitary=True)
     @no_type_check
