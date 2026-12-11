@@ -8,14 +8,10 @@ from .trotter_higher_order import (
     suzuki_sequence,
     trotter_higher_order,
 )
-from .trotter_sequence import (
-    cntrl_trotter_from_sequence,
-    trotter_from_sequence,
-)
+from .trotter_sequence import trotter_from_sequence
 
 __all__ = [
     "cntrl_trotter_first_order",
-    "cntrl_trotter_from_sequence",
     "cntrl_trotter_higher_order",
     "ham_sim_trotter",
     "scale_sequence",
