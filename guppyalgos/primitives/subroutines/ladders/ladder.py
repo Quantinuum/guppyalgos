@@ -20,7 +20,9 @@ class Ladder:
     descending instead has the ladder oriented the other way.
     """
 
-    # TODO all of these could be staticmethods
+    # TODO these could be staticmethods
+    # TODO add unitary bounds when supported
+    # https://github.com/Quantinuum/guppylang/pull/2633
     @guppy.require
     def ascending[n: nat](self, qs: array[qubit, n]) -> None:
         """Apply ladder ascending in qubit index."""
@@ -29,16 +31,6 @@ class Ladder:
     @guppy.require
     def descending[n: nat](self, qs: array[qubit, n]) -> None:
         """Apply ladder descending in qubit index."""
-        ...
-
-    @guppy.require
-    def ascending_dagger[n: nat](self, qs: array[qubit, n]) -> None:
-        """Apply dagger of ascending ladder."""
-        ...
-
-    @guppy.require
-    def descending_dagger[n: nat](self, qs: array[qubit, n]) -> None:
-        """Apply dagger of descending ladder."""
         ...
 
 

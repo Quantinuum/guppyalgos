@@ -35,25 +35,11 @@ def half_add(a: SymBit, b: SymBit, c: SymBit) -> tuple[SymBit, SymBit, SymBit]:
     return a, a ^ b, c ^ (a & b)
 
 
-def half_add_inverse(a: SymBit, s: SymBit, c: SymBit) -> tuple[SymBit, SymBit, SymBit]:
-    """Undo ``half_add``, where ``s`` holds the sum."""
-    b = a ^ s
-    return a, b, c ^ (a & b)
-
-
 def full_add(
     c: SymBit, a: SymBit, b: SymBit, d: SymBit
 ) -> tuple[SymBit, SymBit, SymBit, SymBit]:
     """Add the bits ``c`` and ``a`` into ``b``, with the carry in ``d``."""
     return c, a, c ^ a ^ b, d ^ majority(c, a, b)
-
-
-def full_add_inverse(
-    c: SymBit, a: SymBit, s: SymBit, d: SymBit
-) -> tuple[SymBit, SymBit, SymBit, SymBit]:
-    """Undo ``full_add``, where ``s`` holds the sum."""
-    b = c ^ a ^ s
-    return c, a, b, d ^ majority(c, a, b)
 
 
 def add(a: SymInt, b: SymInt) -> tuple[SymInt, SymInt]:
