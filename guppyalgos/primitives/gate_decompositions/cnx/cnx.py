@@ -176,7 +176,7 @@ def cnx_single_ancilla[n_controls: nat](
 
 @guppy
 @no_type_check
-def _cnx_toffoli_ladder_with_gate[n_controls: nat](
+def cnx_toffoli_ladder_select_toffoli_imp[n_controls: nat](
     control: array[qubit, n_controls],
     target: qubit,
     toffoli_imp: Function[[qubit, qubit, qubit], None],
@@ -200,7 +200,7 @@ def _cnx_toffoli_ladder_with_gate[n_controls: nat](
 @unitary_modify_cnx
 @guppy
 @no_type_check
-def _cnx_toffoli_ladder_default[n_controls: nat](
+def cnx_toffoli_ladder[n_controls: nat](
     control: array[qubit, n_controls], target: qubit
 ) -> None:
     """Apply the temporary-AND ladder with the native Toffoli gate.
@@ -212,17 +212,6 @@ def _cnx_toffoli_ladder_default[n_controls: nat](
     """
     work = default_cnx_ladder().compute(control, target)
     CNXPartialAndLadder.uncompute_workspace(control, work)
-
-
-@guppy.overload(_cnx_toffoli_ladder_default, _cnx_toffoli_ladder_with_gate)
-def cnx_toffoli_ladder():
-    """Apply a CNX using a temporary-AND ladder and an optional Toffoli gate.
-
-    Omit toffoli_imp to use the native Toffoli, or supply a three-qubit
-    implementation as the third argument.
-    The two-argument form supports dagger and added controls.
-    """
-    ...
 
 
 @guppy.struct
