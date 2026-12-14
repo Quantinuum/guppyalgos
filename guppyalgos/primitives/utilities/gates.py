@@ -25,7 +25,7 @@ from guppylang.std.quantum import (
 )
 
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
-    CNXPartialAndLadder,
+    default_cnx_ladder,
 )
 
 
@@ -101,9 +101,9 @@ class transversal1:  # noqa: D101
             _transversal1_internal_control(op, qs, ignore_, False, ctrls[0])
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal1_internal_control(op, qs, ignore_, False, temp_control)
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -118,9 +118,9 @@ class transversal1:  # noqa: D101
             _transversal1_internal_control(op, qs, ignore_, True, ctrls[0])
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal1_internal_control(op, qs, ignore_, True, temp_control)
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
 
@@ -192,11 +192,11 @@ class transversal1_start_end:  # noqa: D101
             )
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal1_start_end_internal_control(
                 op, qs, start, end, False, temp_control
             )
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -212,11 +212,11 @@ class transversal1_start_end:  # noqa: D101
             _transversal1_start_end_internal_control(op, qs, start, end, True, ctrls[0])
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal1_start_end_internal_control(
                 op, qs, start, end, True, temp_control
             )
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
 
@@ -314,9 +314,9 @@ class transversal2:  # noqa: D101
             _transversal2_internal_control(op, qs0, qs1, ignore_, False, ctrls[0])
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal2_internal_control(op, qs0, qs1, ignore_, False, temp_control)
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -332,9 +332,9 @@ class transversal2:  # noqa: D101
             _transversal2_internal_control(op, qs0, qs1, ignore_, True, ctrls[0])
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal2_internal_control(op, qs0, qs1, ignore_, True, temp_control)
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
 
@@ -411,11 +411,11 @@ class traversal2_start_end:  # noqa: D101
             )
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal2_start_end_internal_control(
                 op, qs0, qs1, start, end, False, temp_control
             )
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -434,11 +434,11 @@ class traversal2_start_end:  # noqa: D101
             )
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            cnx_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _transversal2_start_end_internal_control(
                 op, qs0, qs1, start, end, True, temp_control
             )
-            CNXPartialAndLadder.uncompute(ctrls, cnx_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, cnx_ancilla, temp_control)
             discard(temp_control)
 
 
@@ -531,9 +531,9 @@ class apply_phase:  # noqa: D101
             _cphase(ctrls[0], q, theta)
         else:
             temp_control = qubit()
-            work_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            work_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _cphase(temp_control, q, theta)
-            CNXPartialAndLadder.uncompute(ctrls, work_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, work_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -548,9 +548,9 @@ class apply_phase:  # noqa: D101
             _cphase(ctrls[0], q, -theta)
         else:
             temp_control = qubit()
-            work_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+            work_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
             _cphase(temp_control, q, -theta)
-            CNXPartialAndLadder.uncompute(ctrls, work_ancilla, temp_control)
+            default_cnx_ladder().uncompute(ctrls, work_ancilla, temp_control)
             discard(temp_control)
 
 
@@ -580,10 +580,10 @@ def __apply_bitstring_frozen_control_kernel[n: nat, n_ctrl: nat](
             __apply_bitstring_frozen_kernel(reg, bit_array)
     else:
         work = qubit()
-        work_ancilla = CNXPartialAndLadder.compute(controls, work)
+        work_ancilla = default_cnx_ladder().compute(controls, work)
         with control(work):
             __apply_bitstring_frozen_kernel(reg, bit_array)
-        CNXPartialAndLadder.uncompute(controls, work_ancilla, work)
+        default_cnx_ladder().uncompute(controls, work_ancilla, work)
         discard(work)
 
 
@@ -644,10 +644,10 @@ def __apply_bitstring_arr_control_kernel[n: nat, n_ctrl: nat](
             __apply_bitstring_arr_kernel(reg, bit_array)
     else:
         work = qubit()
-        work_ancilla = CNXPartialAndLadder.compute(controls, work)
+        work_ancilla = default_cnx_ladder().compute(controls, work)
         with control(work):
             __apply_bitstring_arr_kernel(reg, bit_array)
-        CNXPartialAndLadder.uncompute(controls, work_ancilla, work)
+        default_cnx_ladder().uncompute(controls, work_ancilla, work)
         discard(work)
 
 
@@ -703,9 +703,9 @@ def _swap_qubit_controlled[n_ctrl: nat](
         toffoli(ctrls[0], b, a)
     else:
         temp_control = qubit()
-        work_ancilla = CNXPartialAndLadder.compute(ctrls, temp_control)
+        work_ancilla = default_cnx_ladder().compute(ctrls, temp_control)
         toffoli(temp_control, b, a)
-        CNXPartialAndLadder.uncompute(ctrls, work_ancilla, temp_control)
+        default_cnx_ladder().uncompute(ctrls, work_ancilla, temp_control)
         discard(temp_control)
     cx(a, b)
 

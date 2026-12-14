@@ -10,7 +10,7 @@ from guppylang.decorator import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, control, dagger, nat
 from guppylang.std.debug import state_output
-from guppylang.std.quantum import discard, discard_array, h, qubit
+from guppylang.std.quantum import discard, discard_array, h, qubit, toffoli
 from selene_sim import Quest
 
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
@@ -29,11 +29,13 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx_teleportation import (
     _get_num_ancillas_cnx_teleportation,
     cnx_teleportation,
 )
+from guppyalgos.primitives.gate_decompositions.toffoli import toffoli_temp_and
 from guppyalgos.testing import (
     assert_unitary_modifiers,
     get_total_state_on_only_specified_registers,
     project_state_onto_bitstring,
 )
+from guppyalgos.testing.symbolic import specs, verify
 from guppyalgos.utils import (
     _unsafe_array_borrow,
     _unsafe_array_unborrow,
@@ -253,3 +255,33 @@ def test_cat_cca_modifier_compilation() -> None:
             cat_cca(qs[0], qs[1], qs[2])
 
     circuit.compile_function()
+
+
+@pytest.mark.parametrize("n_controls", [0, 1, 2, 3, 5])
+@pytest.mark.parametrize("toffoli_imp", [None, toffoli, toffoli_temp_and])
+def test_cnx_toffoli_ladder_overloads(
+    n_controls: int, toffoli_imp: GuppyFunctionDefinition | None
+) -> None:
+    """Verify both overloads on every input, including workspace cleanup."""
+    if toffoli_imp is None:
+
+        @guppy
+        @no_type_check
+        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+            cnx_toffoli_ladder(controls, target)
+
+    else:
+
+        @guppy
+        @no_type_check
+        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+            cnx_toffoli_ladder(controls, target, toffoli_imp)
+
+    def spec(controls, target):
+        """Flip the target exactly when all controls are set."""
+        if n_controls == 0:
+            return controls, ~target
+        return specs.multi_controlled_x(controls, target)
+
+    extra = int(toffoli_imp is toffoli_temp_and and n_controls >= 2)
+    verify(circuit, spec, ancillas=max(n_controls - 2, 0) + extra)
