@@ -10,22 +10,21 @@ import sys
 
 sys.path.insert(0, pathlib.Path(__file__).parents[1].resolve().as_posix())
 
-# Guppylang replaces its decorator with a lightweight dummy during Sphinx
-# builds. Guppylang 1.0.1's dummy does not yet implement ``type_alias`` or
-# keyword arguments for ``comptime``, which prevents autodoc from importing
-# modules that define generic aliases or daggerable comptime helpers.
+# Guppy's Sphinx stub lacks type_alias and requires a positional function
+# for comptime and require, even when used with decorator options.
 from guppylang import guppy
 
 if not hasattr(guppy, "type_alias"):
     setattr(guppy, "type_alias", lambda *_args, **_kwargs: tuple)
 
-    def dummy_comptime(*args: object, **_kwargs: object) -> object:
-        """Accept both Guppy comptime decorator forms during docs builds."""
+    def dummy_decorator(*args: object, **_kwargs: object) -> object:
+        """Accept decorators with or without keyword arguments during docs builds."""
         if args:
             return args[0]
         return lambda function: function
 
-    setattr(guppy, "comptime", dummy_comptime)
+    setattr(guppy, "comptime", dummy_decorator)
+    setattr(guppy, "require", dummy_decorator)
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information

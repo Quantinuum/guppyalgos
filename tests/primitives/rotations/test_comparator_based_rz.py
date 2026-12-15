@@ -1,13 +1,13 @@
 """Tests for single-qubit rotation algorithm."""
 
-from math import ceil, log2, pi
+from math import atan, ceil, log2, pi
 from typing import no_type_check
 
 import numpy as np
 import pytest
 from guppylang import comptime, guppy
 from guppylang.std.angles import angle
-from guppylang.std.builtins import nothing, output, some
+from guppylang.std.builtins import array, control, output
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import discard, h, qubit, toffoli
 from selene_sim import QuantumReplay, Quest
@@ -19,12 +19,98 @@ from guppyalgos.primitives.rotations import (
     n_comparator_based_rz_cascade_ancillas,
     n_constant_comparator_cascade_ancillas,
 )
+from guppyalgos.testing import assert_unitary_modifiers
+
+
+def test_comparator_rz_modifiers() -> None:
+    """Check all four rotation modifiers with immediate RUS success."""
+    epsilon = 0.25
+    theta = 1 + 4 * atan(0.5) / pi
+    rotate = comparator_based_rz_cascade(epsilon, max_attempts=2)
+    ancillas = n_comparator_based_rz_cascade_ancillas(epsilon)
+
+    @guppy(unitary=True)
+    @no_type_check
+    def circuit(qs: array[qubit, 1]) -> None:
+        rotate(qs[0], angle(theta))
+
+    n = 1 + ceil(log2(2 / epsilon))
+    workspace = n_constant_comparator_cascade_ancillas(n)
+
+    def replay(mode: str) -> QuantumReplay:
+        # Postselect immediate success for every matrix column. At this angle,
+        # the full comparator uncomputes two temporary ANDs, each half one.
+        measurements = n + 2 * workspace
+        if mode in ("Control", "Controlled dagger"):
+            measurements = 2 * (n + 2 * workspace - 1)
+        return QuantumReplay(
+            simulator=Quest(),
+            resume_with_measurement=False,
+            measurements=[[False] * measurements],
+        )
+
+    expected = np.diag(np.exp(0.5j * pi * theta * np.array([-1, 1])))
+    assert_unitary_modifiers(
+        circuit,
+        1,
+        expected_unitary=expected,
+        n_extra_qubits=ancillas,
+        simulator=replay,
+        threshold=epsilon / 2,
+    )
+
+
+def test_comparator_rz_control_superposition() -> None:
+    """Check that retries in either half-rotation preserve the control's phase."""
+    epsilon = 0.25
+    theta = 1 + 4 * atan(0.5) / pi
+    rotate = comparator_based_rz_cascade(epsilon, max_attempts=2)
+    ancillas = n_comparator_based_rz_cascade_ancillas(epsilon)
+    n = 1 + ceil(log2(2 / epsilon))
+    workspace = n_constant_comparator_cascade_ancillas(n)
+    expected_phase = np.exp(-0.5j * pi * theta)
+
+    @guppy
+    @no_type_check
+    def superposition() -> None:
+        flag = qubit()
+        target = qubit()
+        h(flag)
+        with control(flag):
+            rotate(target, angle(theta))
+        state_output("flag", flag)
+        discard(target)
+        discard(flag)
+
+    success = [False] * (n + 2 * workspace - 1)
+    failure = [*success[:-1], True]
+    retry = failure + success
+
+    # Map the attempts in each half-rotation to its replay sequence.
+    cases = {
+        (1, 1): success + success,
+        (2, 1): retry + success,
+        (1, 2): success + retry,
+        (2, 2): retry + retry,
+    }
+    replay = QuantumReplay(
+        simulator=Quest(),
+        measurements=list(cases.values()),
+        resume_with_measurement=False,
+    )
+    emulator = superposition.emulator(2 + ancillas).with_simulator(replay)
+    shots = emulator.with_shots(len(cases)).run()
+    for shot, expected_attempts in zip(shots.results, cases, strict=True):
+        attempts = tuple(value for name, value in shot.entries if name == "attempts")
+        assert attempts == expected_attempts
+        flag = Quest.extract_states_dict(shot.entries)["flag"].get_single_state()
+        np.testing.assert_allclose(flag[1] / flag[0], expected_phase)
 
 
 @pytest.mark.parametrize("epsilon", [0.1, 0.01, 0.001])
 def test_default_ancilla_count(epsilon: float) -> None:
     """Count the RUS register and default comparator workspace."""
-    n = 1 + ceil(log2(1 / epsilon))
+    n = 1 + ceil(log2(2 / epsilon))
 
     assert n_comparator_based_rz_cascade_ancillas(epsilon) == 2 * n - 2
 
@@ -80,18 +166,11 @@ def test_comparator_based_rz_replay(theta: float) -> None:
     @guppy
     @no_type_check
     def rz_fn(target: qubit, theta: angle) -> None:
-        comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](toffoli, toffoli, False)
-        inverse_comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](toffoli, toffoli, True)
-        rz = ComparatorBasedRz(
-            comparator,
-            inverse_comparator,
-            nothing(),
+        comparator = ConstantComparatorCascade[n, n_comparator_ancillas](
+            toffoli, toffoli
         )
-        rz.compose(target, theta)
+        rz = ComparatorBasedRz(comparator)
+        rz.compose(target, theta, -1)
 
     theta = theta / pi  # scale theta to [0, pi]
 
@@ -111,7 +190,7 @@ def test_comparator_based_rz_replay(theta: float) -> None:
 
     rus_replay_sim = QuantumReplay(simulator=Quest(), measurements=desired_measurements)
     em_result = (
-        circ_rus.emulator(n_comparator_based_rz_cascade_ancillas(epsilon) + 1)
+        circ_rus.emulator(n + n_comparator_ancillas + 1)
         .with_simulator(rus_replay_sim)
         .with_shots(n_shots)
         .run()
@@ -136,20 +215,13 @@ def test_comparator_based_rz_max_attempts() -> None:
     @guppy
     @no_type_check
     def circ_rus() -> None:
-        comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](toffoli, toffoli, False)
-        inverse_comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](toffoli, toffoli, True)
-        rz = ComparatorBasedRz(
-            comparator,
-            inverse_comparator,
-            some(comptime(max_attempts)),
+        comparator = ConstantComparatorCascade[n, n_comparator_ancillas](
+            toffoli, toffoli
         )
+        rz = ComparatorBasedRz(comparator)
         target = qubit()
         h(target)
-        rz.compose(target, angle(0.1))
+        rz.compose(target, angle(0.1), comptime(max_attempts))
         output("done", True)
         discard(target)
 
@@ -163,7 +235,7 @@ def test_comparator_based_rz_max_attempts() -> None:
 
     rus_replay_sim = QuantumReplay(simulator=Quest(), measurements=desired_measurements)
     em_result = (
-        circ_rus.emulator(n_comparator_based_rz_cascade_ancillas(epsilon) + 1)
+        circ_rus.emulator(n + n_comparator_ancillas + 1)
         .with_simulator(rus_replay_sim)
         .with_shots(len(desired_measurements))
         .run()

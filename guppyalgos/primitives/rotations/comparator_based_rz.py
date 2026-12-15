@@ -4,27 +4,27 @@ from math import ceil, log2
 from typing import no_type_check
 
 from guppylang import guppy
-from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle
 from guppylang.std.builtins import (
     Function,
+    Unitary,
     array,
     comptime,
+    control,
+    dagger,
     exit,
     nat,
-    nothing,
     output,
-    some,
 )
 from guppylang.std.lang import Drop
 from guppylang.std.math import tan
-from guppylang.std.option import Option
 from guppylang.std.quantum import (
     cx,
     h,
     measure_array,
     qubit,
     s,
+    sdg,
     toffoli,
     x,
     z,
@@ -48,7 +48,7 @@ class ConstantComparator[n: nat, n_ancillas: nat]:
 
     """
 
-    @guppy.require
+    @guppy.require(daggerable=True)
     @no_type_check
     def compose(
         self,
@@ -72,11 +72,10 @@ class ConstantComparator[n: nat, n_ancillas: nat]:
 
 @guppy.struct(frozen=True)
 class ConstantComparatorCascade[n: nat, n_ancillas: nat]:
-    """Constant comparator configured with its AND operations and direction."""
+    """Constant comparator configured with its AND compute and uncompute gates."""
 
     comp_and_op: Function[[qubit, qubit, qubit], None]
     uncomp_and_op: Function[[qubit, qubit, qubit], None]
-    dagger: bool
 
     @guppy
     @no_type_check
@@ -94,29 +93,19 @@ class ConstantComparatorCascade[n: nat, n_ancillas: nat]:
         if not get_bit(k, comptime(n - 1)):
             x(target)
 
-    @guppy
-    @no_type_check
-    def _apply_toffoli_ladder(
-        self,
-        a: array[qubit, n],
-        b: array[qubit, n_ancillas],
-        target: qubit,
-        k: int,
-    ) -> None:
-        """Apply or unapply the comparator's Toffoli ladder."""
-        if self.dagger:
-            toffoli(b[comptime(n - 3)], a[comptime(n - 1)], target)
-            for i in range(comptime(n - 2), 1, -1):
-                if get_bit(k, i + 1) != get_bit(k, i):
-                    x(b[i - 1])
-                self.uncomp_and_op(b[i - 2], a[i], b[i - 1])
-            if get_bit(k, 2) != get_bit(k, 1):
-                x(b[0])
-            if get_bit(k, 0):
-                self.uncomp_and_op(a[0], a[1], b[0])
-            elif get_bit(k, 1):
-                cx(a[1], b[0])
-        else:
+    @guppy.unitary
+    class compose:  # noqa: D106 - Guppy unitary classes permit only methods.
+        @guppy
+        @no_type_check
+        def __call__(
+            self,
+            a: array[qubit, n],
+            b: array[qubit, n_ancillas],
+            target: qubit,
+            k: int,
+        ) -> None:
+            """Compare ``a`` against ``k``."""
+            self._apply_x_gates(a, target, k)
             if get_bit(k, 0):
                 self.comp_and_op(a[0], a[1], b[0])
             elif get_bit(k, 1):
@@ -129,22 +118,28 @@ class ConstantComparatorCascade[n: nat, n_ancillas: nat]:
                     x(b[i - 1])
             toffoli(b[comptime(n - 3)], a[comptime(n - 1)], target)
 
-    @guppy
-    @no_type_check
-    def compose(
-        self,
-        a: array[qubit, n],
-        b: array[qubit, n_ancillas],
-        target: qubit,
-        k: int,
-    ) -> None:
-        """Compare ``a`` against ``k``."""
-        if self.dagger:
-            self._apply_toffoli_ladder(a, b, target, k)
+        @guppy
+        @no_type_check
+        def daggered(
+            self,
+            a: array[qubit, n],
+            b: array[qubit, n_ancillas],
+            target: qubit,
+            k: int,
+        ) -> None:
+            """Uncompute the comparison in reverse order."""
+            toffoli(b[comptime(n - 3)], a[comptime(n - 1)], target)
+            for i in range(comptime(n - 2), 1, -1):
+                if get_bit(k, i + 1) != get_bit(k, i):
+                    x(b[i - 1])
+                self.uncomp_and_op(b[i - 2], a[i], b[i - 1])
+            if get_bit(k, 2) != get_bit(k, 1):
+                x(b[0])
+            if get_bit(k, 0):
+                self.uncomp_and_op(a[0], a[1], b[0])
+            elif get_bit(k, 1):
+                cx(a[1], b[0])
             self._apply_x_gates(a, target, k)
-        else:
-            self._apply_x_gates(a, target, k)
-            self._apply_toffoli_ladder(a, b, target, k)
 
 
 @guppy.struct(frozen=True)
@@ -152,9 +147,7 @@ class ComparatorBasedRz[
     n: nat,
     n_ancillas: nat,
     ComparatorType: (
-        ConstantComparator[  # ty: ignore[invalid-type-variable-constraints]
-            n, n_ancillas
-        ],
+        ConstantComparator[n, n_ancillas],  # ty: ignore[invalid-type-variable-constraints]
         Drop,
     ),
 ]:
@@ -177,30 +170,90 @@ class ComparatorBasedRz[
        $Z$ and retry.
 
     This struct is generic over the comparator method: any concrete type that
-    implements the :class:`ConstantComparator` protocol can be used. The
+    implements the daggerable :class:`ConstantComparator` protocol can be used. The
     comparator owns the details of the constant comparison, while
     ``n_ancillas`` captures the workspace required by that implementation. The
     :class:`ConstantComparatorCascade` implementation is the concrete cascade
     example from the paper and realizes the comparison with Clifford+Toffoli
     operations.
 
+    Pass the retry limit to ``compose`` so that the classical limit and the
+    comparator's gate functions stay separate under ``with dagger``.
+
     Attributes:
-        comparator: Configured forward constant comparator.
-        inverse_comparator: Configured inverse constant comparator.
-        max_attempts: Maximum number of attempts for one rotation. When it is
-            reached without a success, the shot is ended with ``exit``. If
-            ``nothing()``, the rotation repeats until success.
+        comparator: The configured constant comparator.
 
     """
 
     comparator: ComparatorType
-    inverse_comparator: ComparatorType
-    max_attempts: Option[int]
+
+    @guppy.unitary
+    class compose:  # noqa: D106 - Guppy unitary classes permit only methods.
+        @guppy
+        @no_type_check
+        def __call__(self, target: qubit, theta: angle, max_attempts: int) -> None:
+            """Apply an approximate Rz rotation to ``target``.
+
+            Each RUS rotation gets up to ``max_attempts`` attempts before the
+            shot exits. Use ``-1`` to repeat until success.
+            """
+            self._apply(target, theta, max_attempts, False)
+
+        @guppy
+        @no_type_check
+        def daggered(self, target: qubit, theta: angle, max_attempts: int) -> None:
+            """Apply the adjoint of the rounded rotation."""
+            self._apply(target, theta, max_attempts, True)
+
+        @guppy
+        @no_type_check
+        def controlled[m: nat](
+            self,
+            target: qubit,
+            theta: angle,
+            max_attempts: int,
+            controls: array[qubit, m],
+        ) -> None:
+            """Apply a controlled rotation using two RUS half-rotations."""
+            self._apply_controlled(target, theta, max_attempts, controls, False)
+
+        @guppy
+        @no_type_check
+        def ctrl_daggered[m: nat](
+            self,
+            target: qubit,
+            theta: angle,
+            max_attempts: int,
+            controls: array[qubit, m],
+        ) -> None:
+            """Apply the adjoint of the controlled rotation."""
+            self._apply_controlled(target, theta, max_attempts, controls, True)
 
     @guppy
     @no_type_check
-    def compose(self, target: qubit, theta: angle) -> None:
-        """Apply an approximate Rz rotation to ``target``."""
+    def _apply_controlled[m: nat](
+        self,
+        target: qubit,
+        theta: angle,
+        max_attempts: int,
+        controls: array[qubit, m],
+        adjoint: bool,
+    ) -> None:
+        # X reverses the second half-rotation on the active branch.
+        half_theta = theta / 2
+        self._apply(target, half_theta, max_attempts, adjoint)
+        with control(controls):
+            x(target)
+        self._apply(target, half_theta, max_attempts, not adjoint)
+        with control(controls):
+            x(target)
+
+    @guppy
+    @no_type_check
+    def _apply(
+        self, target: qubit, theta: angle, max_attempts: int, adjoint: bool
+    ) -> None:
+        """Apply the rounded rotation or its adjoint."""
         half_pi = 1.57079632679489661923e0
         theta_float = float(theta)
         theta_reduced = theta_float - floor(theta_float / half_pi) * half_pi
@@ -209,7 +262,10 @@ class ComparatorBasedRz[
         if remainder > 1:
             z(target)
         if remainder & 1 == 1:
-            s(target)
+            if adjoint:
+                sdg(target)
+            else:
+                s(target)
 
         if theta_reduced == 0.0:
             return
@@ -217,9 +273,8 @@ class ComparatorBasedRz[
         power = 2 ** (n - 1)
         k = power + floor(float(power) * tan(theta_reduced / 2.0) + 0.5)
         attempts = 0
-
         while True:
-            if self.max_attempts.is_some() and attempts >= self.max_attempts.unwrap():
+            if attempts == max_attempts:
                 exit("ComparatorBasedRz reached max_attempts without success", 1)
             attempts += 1
             a_reg = qarray(n)
@@ -229,8 +284,12 @@ class ComparatorBasedRz[
                 h(a_reg[i])
 
             self.comparator.compose(a_reg, b_reg, target, k)
-            s(target)
-            self.inverse_comparator.compose(a_reg, b_reg, target, k)
+            if adjoint:
+                sdg(target)
+            else:
+                s(target)
+            with dagger:
+                self.comparator.compose(a_reg, b_reg, target, k)
             measure_array(b_reg)
 
             for i in range(n):
@@ -252,16 +311,20 @@ class ComparatorBasedRz[
 def comparator_based_rz_cascade(
     epsilon: float,
     max_attempts: int | None = None,
-) -> GuppyFunctionDefinition[[qubit, angle], None]:
-    """Build a comparator-based Rz using the cascade comparator.
+) -> Unitary[[qubit, angle], None]:
+    """Build a comparator-based Rz with Guppy control and dagger modifiers.
 
     This is a convenience function that constructs a :class:`ComparatorBasedRz`
     using the :class:`ConstantComparatorCascade` implementation. The returned
-    function uses temporary AND compute and uncompute operations.
+    function uses temporary AND compute and uncompute operations. Forward and
+    dagger use one full-angle rotation. Controlled modes use two half-rotations
+    on every control branch to preserve coherence during retries. Rounding the
+    full angle and half-angle separately can give different approximations
+    within the requested error bound.
 
     Args:
         epsilon: Approximation error bound in operator norm.
-        max_attempts: Maximum number of attempts for one rotation. When it is
+        max_attempts: Maximum number of attempts per RUS rotation. When it is
             reached without a success, the shot is ended with ``exit``. If
             ``None``, the rotation repeats until success.
 
@@ -276,37 +339,62 @@ def comparator_based_rz_cascade(
     if max_attempts is not None and max_attempts < 0:
         raise ValueError("max_attempts must be non-negative")
 
-    n = 1 + ceil(log2(1 / epsilon))
+    n = _cascade_half_rotation_width(epsilon)
     n_comparator_ancillas = n_constant_comparator_cascade_ancillas(n)
+    attempt_limit = -1 if max_attempts is None else max_attempts
 
     @guppy
     @no_type_check
-    def rz_fn(target: qubit, theta: angle) -> None:
-        """Apply comparator-based Rz using temporary AND operations."""
-        comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](
-            temp_and_compute,
-            temp_and_uncompute,
-            False,
+    def rotation() -> ComparatorBasedRz[
+        comptime(n),
+        comptime(n_comparator_ancillas),
+        ConstantComparatorCascade[comptime(n), comptime(n_comparator_ancillas)],
+    ]:
+        comparator = ConstantComparatorCascade[n, n_comparator_ancillas](
+            temp_and_compute, temp_and_uncompute
         )
-        inverse_comparator = ConstantComparatorCascade[
-            comptime(n), comptime(n_comparator_ancillas)
-        ](
-            temp_and_compute,
-            temp_and_uncompute,
-            True,
-        )
-        rz = ComparatorBasedRz(
-            comparator,
-            inverse_comparator,
-            some(comptime(max_attempts or 0))
-            if comptime(max_attempts is not None)
-            else nothing[int](),
-        )
-        rz.compose(target, theta)
+        return ComparatorBasedRz(comparator)
+
+    @guppy.unitary
+    class rz_fn:
+        @guppy
+        @no_type_check
+        def __call__(target: qubit, theta: angle) -> None:
+            rz = rotation()
+            rz.compose(target, theta, comptime(attempt_limit))
+
+        @guppy
+        @no_type_check
+        def daggered(target: qubit, theta: angle) -> None:
+            rz = rotation()
+            with dagger:
+                rz.compose(target, theta, comptime(attempt_limit))
+
+        @guppy
+        @no_type_check
+        def controlled[m: nat](
+            target: qubit, theta: angle, controls: array[qubit, m]
+        ) -> None:
+            rz = rotation()
+            with control(controls):
+                rz.compose(target, theta, comptime(attempt_limit))
+
+        @guppy
+        @no_type_check
+        def ctrl_daggered[m: nat](
+            target: qubit, theta: angle, controls: array[qubit, m]
+        ) -> None:
+            rz = rotation()
+            with control(controls), dagger:
+                rz.compose(target, theta, comptime(attempt_limit))
 
     return rz_fn
+
+
+def _cascade_half_rotation_width(epsilon: float) -> int:
+    # Each half-rotation receives half of the total error budget. The cascade
+    # requires at least three input bits.
+    return max(3, 1 + ceil(log2(2 / epsilon)))
 
 
 def n_constant_comparator_cascade_ancillas(n: int) -> int:
@@ -316,5 +404,5 @@ def n_constant_comparator_cascade_ancillas(n: int) -> int:
 
 def n_comparator_based_rz_cascade_ancillas(epsilon: float) -> int:
     """Return total RUS and cascade-comparator ancillas for ``epsilon``."""
-    n = 1 + ceil(log2(1 / epsilon))
+    n = _cascade_half_rotation_width(epsilon)
     return n + n_constant_comparator_cascade_ancillas(n)
