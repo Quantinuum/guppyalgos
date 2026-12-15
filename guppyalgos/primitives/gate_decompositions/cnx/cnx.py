@@ -210,7 +210,7 @@ def cnx_toffoli_ladder[n_controls: nat](
         target (qubit): target qubit.
 
     """
-    work = default_cnx_ladder().compute(control, target)
+    work = CNXPartialAndLadder.default().compute(control, target)
     CNXPartialAndLadder.uncompute_workspace(control, work)
 
 
@@ -229,6 +229,13 @@ class CNXPartialAndLadder:
     """
 
     _final_gate: Function[[qubit, qubit, qubit], None]
+
+    @guppy
+    @no_type_check
+    @staticmethod
+    def default() -> CNXPartialAndLadder:
+        """Create a partial AND ladder using the native Toffoli gate."""
+        return CNXPartialAndLadder(toffoli)
 
     @guppy
     @no_type_check
@@ -291,13 +298,6 @@ class CNXPartialAndLadder:
             self._final_gate(controls[0], controls[1], target)
         else:
             self._final_gate(work[n - 3], controls[n - 1], target)
-
-
-@guppy
-@no_type_check
-def default_cnx_ladder() -> CNXPartialAndLadder:
-    """Create a partial AND ladder using the native Toffoli gate."""
-    return CNXPartialAndLadder(toffoli)
 
 
 @guppy(controllable=True)

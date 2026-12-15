@@ -7,7 +7,7 @@ from guppylang.std.angles import pi
 from guppylang.std.builtins import array, control, nat
 from guppylang.std.quantum import discard, h, qubit
 
-from guppyalgos.primitives.gate_decompositions.cnx.cnx import default_cnx_ladder
+from guppyalgos.primitives.gate_decompositions.cnx.cnx import CNXPartialAndLadder
 from guppyalgos.primitives.utilities.gates import apply_phase, swap
 
 
@@ -70,10 +70,10 @@ class qft[n_qft: nat]:  # noqa: D101
                 _qft_kernel(qs)
         else:
             temp_control = qubit()
-            cnx_ancilla = default_cnx_ladder().compute(controls, temp_control)
+            cnx_ancilla = CNXPartialAndLadder.default().compute(controls, temp_control)
             with control(temp_control):
                 _qft_kernel(qs)
-            default_cnx_ladder().uncompute(controls, cnx_ancilla, temp_control)
+            CNXPartialAndLadder.default().uncompute(controls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -100,8 +100,8 @@ class qft[n_qft: nat]:  # noqa: D101
                 _iqft_kernel(qs)
         else:
             temp_control = qubit()
-            cnx_ancilla = default_cnx_ladder().compute(controls, temp_control)
+            cnx_ancilla = CNXPartialAndLadder.default().compute(controls, temp_control)
             with control(temp_control):
                 _iqft_kernel(qs)
-            default_cnx_ladder().uncompute(controls, cnx_ancilla, temp_control)
+            CNXPartialAndLadder.default().uncompute(controls, cnx_ancilla, temp_control)
             discard(temp_control)
