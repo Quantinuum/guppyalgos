@@ -4,24 +4,24 @@ from typing import no_type_check
 
 from guppylang import guppy
 from guppylang.defs import GuppyFunctionDefinition
-from guppylang.std.builtins import array, comptime, frozenarray
-from guppylang.std.option import nothing, some
+from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import qubit
+from guppylang_internals.tys.ty import UnitaryFlags
 
-from guppyalgos.utils.guppy.array import join_nested_arrays, split_nested_array
 
-
-def fanout_from_data(
+def fanout_from_data[TargetRegs, n_data: nat](
     data: list[bool] | list[list[bool]],
-    fan_out_flat_fn: GuppyFunctionDefinition,
-) -> GuppyFunctionDefinition:
+    fan_out_flat_fn: GuppyFunctionDefinition[[qubit, array[qubit, n_data]], None],
+) -> GuppyFunctionDefinition[[qubit, TargetRegs], None]:
     """Build a single- or multi-register fanout from a flat Guppy operation.
 
     The ``True`` entries in ``data`` identify selected data qubits. For nested
     data, selected qubits from every target register are gathered into one
     flat array before ``fan_out_flat_fn`` is called. The operation is invoked
-    exactly once, rather than once per target register, and the qubits are then
-    returned to their original locations.
+    once across all registers in row-major order. An all-false mask is a no-op.
+
+    The generated function supports the same control and dagger modifiers as
+    the flat operation. Measurement-based callbacks can still be used forward.
 
     This is useful for measurement-based fanout, where the flat operation can be
     implemented with a single measurement and feed-forward correction, rather than
@@ -42,32 +42,27 @@ def fanout_from_data(
         ValueError: If nested target masks have unequal lengths.
 
     """
+    # Borrow the selected qubits at compile time so Guppy can apply modifiers
+    # directly to the flat operation without modifying the register bookkeeping.
+    flags = getattr(fan_out_flat_fn.wrapped, "unitary_flags", UnitaryFlags.NoFlags)
+    decorate = guppy.comptime(
+        controllable=UnitaryFlags.Control in flags,
+        daggerable=UnitaryFlags.Dagger in flags,
+    )
+
     match data:
         case [bool(), *_] if all(isinstance(bit, bool) for bit in data):
             n_state_qubits = len(data)
             data_bits = [bit for bit, selected in enumerate(data) if selected]
-            n_data_qubits = len(data_bits)
 
-            @guppy
+            @decorate
             @no_type_check
             def fan_out_single_target_fn(
                 control: qubit,
                 qreg: array[qubit, n_state_qubits],
             ) -> None:
-                bits: frozenarray[int, n_data_qubits] = data_bits
-                data_opts = array(
-                    nothing[qubit]() for _ in range(comptime(n_data_qubits))
-                )
-
-                for i in range(n_data_qubits):
-                    data_opts[i].swap(some(qreg.take(bits[i]))).unwrap_nothing()
-
-                data_qs = array(q.unwrap() for q in data_opts)
-                fan_out_flat_fn(control, data_qs)
-
-                for i in range(n_data_qubits):
-                    qreg.put(data_qs.take(i), bits[i])
-                data_qs.discard_all_taken()
+                if data_bits:
+                    fan_out_flat_fn(control, [qreg[i] for i in data_bits])
 
             return fan_out_single_target_fn
 
@@ -84,11 +79,14 @@ def fanout_from_data(
 
             n_target_registers = len(nested_data)
             n_state_qubits = len(nested_data[0])
-            n_flat_qubits = n_target_registers * n_state_qubits
-            flat_data = [bit for bits in nested_data for bit in bits]
-            flat_fanout = fanout_from_data(flat_data, fan_out_flat_fn)
+            positions = [
+                (row, col)
+                for row, bits in enumerate(nested_data)
+                for col, selected in enumerate(bits)
+                if selected
+            ]
 
-            @guppy
+            @decorate
             @no_type_check
             def fan_out_multi_target_fn(
                 control: qubit,
@@ -97,26 +95,10 @@ def fanout_from_data(
                     n_target_registers,
                 ],
             ) -> None:
-                owned_qregs = array(
-                    target_qregs.take(register)
-                    for register in range(n_target_registers)
-                )
-                flattened = join_nested_arrays(
-                    owned_qregs,
-                    comptime(n_flat_qubits),
-                )
-
-                flat_fanout(control, flattened)
-
-                owned_qregs = split_nested_array(
-                    flattened,
-                    comptime(n_state_qubits),
-                    comptime(n_target_registers),
-                )
-
-                for register in range(n_target_registers):
-                    target_qregs.put(owned_qregs.take(register), register)
-                owned_qregs.discard_all_taken()
+                if positions:
+                    fan_out_flat_fn(
+                        control, [target_qregs[row][col] for row, col in positions]
+                    )
 
             return fan_out_multi_target_fn
 
