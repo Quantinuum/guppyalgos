@@ -19,8 +19,8 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
     cnx,
     cnx_single_ancilla,
     cnx_toffoli_ladder,
-    cnx_toffoli_ladder_select_toffoli_imp,
 )
+
 from guppyalgos.primitives.gate_decompositions.cnx.cnx_cca import (
     cat_cca,
     cnx_cca_logdepth,
@@ -259,24 +259,15 @@ def test_cat_cca_modifier_compilation() -> None:
 
 
 @pytest.mark.parametrize("n_controls", [0, 1, 2, 3, 5])
-@pytest.mark.parametrize("toffoli_imp", [None, toffoli, toffoli_temp_and])
 def test_cnx_toffoli_ladder_implementations(
-    n_controls: int, toffoli_imp: GuppyFunctionDefinition | None
+    n_controls: int
 ) -> None:
     """Verify default and selected Toffoli gates, including workspace cleanup."""
-    if toffoli_imp is None:
 
-        @guppy
-        @no_type_check
-        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
-            cnx_toffoli_ladder(controls, target)
-
-    else:
-
-        @guppy
-        @no_type_check
-        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
-            cnx_toffoli_ladder_select_toffoli_imp(controls, target, toffoli_imp)
+    @guppy
+    @no_type_check
+    def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+        cnx_toffoli_ladder(controls, target)
 
     def spec(controls, target):
         """Flip the target exactly when all controls are set."""
@@ -284,5 +275,4 @@ def test_cnx_toffoli_ladder_implementations(
             return controls, ~target
         return specs.multi_controlled_x(controls, target)
 
-    extra = int(toffoli_imp is toffoli_temp_and and n_controls >= 2)
-    verify(circuit, spec, ancillas=max(n_controls - 2, 0) + extra)
+    verify(circuit, spec, ancillas=max(n_controls - 2, 0))

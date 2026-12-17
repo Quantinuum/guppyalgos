@@ -174,29 +174,6 @@ def cnx_single_ancilla[n_controls: nat](
         _cnx_single_ancilla_aux(control, target)
 
 
-@guppy
-@no_type_check
-def cnx_toffoli_ladder_select_toffoli_imp[n_controls: nat](
-    control: array[qubit, n_controls],
-    target: qubit,
-    toffoli_imp: Function[[qubit, qubit, qubit], None],
-) -> None:
-    """Apply the temporary-AND ladder with a supplied exact Toffoli gate.
-
-    Uses max(n_controls - 2, 0) clean workspace qubits, plus any ancillas
-    allocated by toffoli_imp. The supplied gate must preserve its controls
-    and implement Toffoli on an arbitrary target state.
-
-    Args:
-        control (array[qubit, n_controls]): register of control qubits.
-        target (qubit): target qubit.
-        toffoli_imp (Function[[qubit, qubit, qubit], None]): Toffoli implementation.
-
-    """
-    work = CNXPartialAndLadder(toffoli_imp).compute(control, target)
-    CNXPartialAndLadder.uncompute_workspace(control, work)
-
-
 @unitary_modify_cnx
 @guppy
 @no_type_check
