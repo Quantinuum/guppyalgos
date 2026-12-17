@@ -180,27 +180,44 @@ def cnx_single_ancilla[n_controls: nat](
 def cnx_toffoli_ladder[n_controls: nat](
     control: array[qubit, n_controls], target: qubit
 ) -> None:
-    """Cnx using n_controls - 2 zeroed ancillas.
-
-    Applies the standard temporary-AND ladder construction with
-    measurement-based uncompute for the temporary-ANDs (relative toffolis).
+    """Apply the temporary-AND ladder with the native Toffoli gate.
 
     Args:
         control (array[qubit, n_controls]): register of control qubits.
         target (qubit): target qubit.
 
     """
-    work = CNXPartialAndLadder.compute(control, target)
+    work = CNXPartialAndLadder.default().compute(control, target)
     CNXPartialAndLadder.uncompute_workspace(control, work)
 
 
 @guppy.struct
-class CNXPartialAndLadder:  # noqa: D101
+class CNXPartialAndLadder:
+    """Temporary-AND ladder with a caller-supplied final Toffoli gate.
+
+    Supply the native Toffoli or another exact, self-inverse three-qubit
+    Toffoli implementation. The gate must accept an
+    arbitrary target state and preserve both controls. The same gate is used
+    for compute and uncompute; zero and one controls use X and CX directly.
+
+    Args:
+        _final_gate (Function[[qubit, qubit, qubit], None]): Toffoli implementation.
+
+    """
+
+    _final_gate: Function[[qubit, qubit, qubit], None]
+
     @guppy
     @no_type_check
     @staticmethod
+    def default() -> CNXPartialAndLadder:
+        """Create a partial AND ladder using the native Toffoli gate."""
+        return CNXPartialAndLadder(toffoli)
+
+    @guppy
+    @no_type_check
     def compute[n: nat](
-        controls: array[qubit, n], target: qubit
+        self, controls: array[qubit, n], target: qubit
     ) -> array[qubit, comptime(max(n - 2, 0))]:  # ty:ignore[unsupported-operator]
         """Compute AND of controls onto target using temp AND ladder.
 
@@ -213,7 +230,7 @@ class CNXPartialAndLadder:  # noqa: D101
             for index in range(n - 3):
                 temp_and_compute(work[index], controls[index + 2], work[index + 1])
 
-        CNXPartialAndLadder._final_gate(controls, work, target)
+        self._apply_final_gate(controls, work, target)
         return work
 
     @guppy
@@ -232,20 +249,20 @@ class CNXPartialAndLadder:  # noqa: D101
 
     @guppy
     @no_type_check
-    @staticmethod
     def uncompute[n: nat](
+        self,
         controls: array[qubit, n],
         work: array[qubit, comptime(max(n - 2, 0))] @ owned,  # ty: ignore[not-subscriptable, unsupported-operator]
         target: qubit,
     ) -> None:
         """Uncompute target and ancilla workspace."""
-        CNXPartialAndLadder._final_gate(controls, work, target)
+        self._apply_final_gate(controls, work, target)
         CNXPartialAndLadder.uncompute_workspace(controls, work)
 
     @guppy
     @no_type_check
-    @staticmethod
-    def _final_gate[n: nat](
+    def _apply_final_gate[n: nat](
+        self,
         controls: array[qubit, n],
         work: array[qubit, comptime(max(n - 2, 0))],  # ty: ignore[unsupported-operator]
         target: qubit,
@@ -255,9 +272,9 @@ class CNXPartialAndLadder:  # noqa: D101
         elif n == 1:
             cx(controls[0], target)
         elif n == 2:
-            toffoli(controls[0], controls[1], target)
+            self._final_gate(controls[0], controls[1], target)
         else:
-            toffoli(work[n - 3], controls[n - 1], target)
+            self._final_gate(work[n - 3], controls[n - 1], target)
 
 
 @guppy(controllable=True)

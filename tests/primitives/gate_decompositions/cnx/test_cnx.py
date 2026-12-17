@@ -34,6 +34,7 @@ from guppyalgos.testing import (
     get_total_state_on_only_specified_registers,
     project_state_onto_bitstring,
 )
+from guppyalgos.testing.symbolic import specs, verify
 from guppyalgos.utils import (
     _unsafe_array_borrow,
     _unsafe_array_unborrow,
@@ -253,3 +254,21 @@ def test_cat_cca_modifier_compilation() -> None:
             cat_cca(qs[0], qs[1], qs[2])
 
     circuit.compile_function()
+
+
+@pytest.mark.parametrize("n_controls", [0, 1, 2, 3, 5])
+def test_cnx_toffoli_ladder_implementations(n_controls: int) -> None:
+    """Verify default and selected Toffoli gates, including workspace cleanup."""
+
+    @guppy
+    @no_type_check
+    def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+        cnx_toffoli_ladder(controls, target)
+
+    def spec(controls, target):
+        """Flip the target exactly when all controls are set."""
+        if n_controls == 0:
+            return controls, ~target
+        return specs.multi_controlled_x(controls, target)
+
+    verify(circuit, spec, ancillas=max(n_controls - 2, 0))

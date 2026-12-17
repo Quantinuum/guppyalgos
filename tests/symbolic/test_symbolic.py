@@ -13,7 +13,7 @@ from typing import no_type_check
 import pytest
 from guppylang import guppy
 from guppylang.std.builtins import Function, array, control, dagger, nat
-from guppylang.std.quantum import cx, discard, qubit, toffoli
+from guppylang.std.quantum import cx, discard, discard_array, qubit, toffoli
 from guppylang_internals.tys.ty import UnitaryFlags
 
 from guppyalgos.algorithms.select.accumulator import (
@@ -82,6 +82,10 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
 from guppyalgos.primitives.gate_decompositions.cnx.cnx_cca import (
     cnx_cca_logdepth,
     cnx_cca_logdepth_dirty,
+)
+from guppyalgos.primitives.gate_decompositions.toffoli import toffoli_temp_and
+from guppyalgos.primitives.gate_decompositions.toffoli.toffoli_temp_and import (
+    _controlled_toffoli_temp_and,
 )
 from guppyalgos.primitives.subroutines.equality.equality_test import equality_test
 from guppyalgos.primitives.subroutines.fanout.fanout_basic import fanout_basic
@@ -889,3 +893,68 @@ def test_exponentiator_shapes(m, n, base):
 
     ancillas = 3 * n + 1 if n else 0
     verify(wrapped, partial(multiply_by_power, base=base), ancillas=ancillas)
+
+
+def test_toffoli_temp_and_symbolic() -> None:
+    """Check every basis input, ancilla cleanup, and the one-ancilla bound."""
+    verify(
+        toffoli_temp_and,
+        lambda a, b, target: (a, b, target ^ (a & b)),
+        ancillas=1,
+    )
+
+
+# Two or more extra controls lower the controlled CX to rotations that the
+# symbolic verifier does not support. Restrict these checks to zero or one extra
+# control; the multiple-control cases are not covered here.
+@pytest.mark.parametrize("n_extra_controls", [0, 1])
+@pytest.mark.parametrize("inverse", [False, True])
+def test_toffoli_temp_and_modifiers(n_extra_controls: int, inverse: bool) -> None:
+    """Check every input, relative signs, and clean disposal for each modifier.
+
+    The target is unconstrained. The verifier checks all measurement outcomes,
+    rejects input-dependent signs, and requires discarded ancillas to be zero.
+    """
+    n_controls = n_extra_controls + 2
+    if n_extra_controls == 0:
+
+        @guppy
+        @no_type_check
+        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+            if inverse:
+                with dagger:
+                    toffoli_temp_and(controls[0], controls[1], target)
+            else:
+                toffoli_temp_and(controls[0], controls[1], target)
+
+    else:
+
+        @guppy
+        @no_type_check
+        def circuit(controls: array[qubit, n_controls], target: qubit) -> None:
+            extra = array(controls.take(i + 2) for i in range(n_extra_controls))
+            with control(extra):
+                if inverse:
+                    with dagger:
+                        toffoli_temp_and(controls[0], controls[1], target)
+                else:
+                    toffoli_temp_and(controls[0], controls[1], target)
+            i = 2
+            for q in extra:
+                controls.put(q, i)
+                i += 1
+
+    verify(circuit, multi_controlled_x, ancillas=1)
+
+
+def test_controlled_toffoli_temp_and_zero_controls() -> None:
+    """Exercise the helper's empty-control branch on arbitrary input qubits."""
+
+    @guppy
+    @no_type_check
+    def circuit(controls: array[qubit, 2], target: qubit) -> None:
+        extra: array[qubit, 0] = array()
+        _controlled_toffoli_temp_and(controls[0], controls[1], target, extra)
+        discard_array(extra)
+
+    verify(circuit, multi_controlled_x, ancillas=1)

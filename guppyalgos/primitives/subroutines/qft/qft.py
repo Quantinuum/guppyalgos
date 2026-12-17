@@ -70,10 +70,10 @@ class qft[n_qft: nat]:  # noqa: D101
                 _qft_kernel(qs)
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(controls, temp_control)
+            cnx_ancilla = CNXPartialAndLadder.default().compute(controls, temp_control)
             with control(temp_control):
                 _qft_kernel(qs)
-            CNXPartialAndLadder.uncompute(controls, cnx_ancilla, temp_control)
+            CNXPartialAndLadder.default().uncompute(controls, cnx_ancilla, temp_control)
             discard(temp_control)
 
     @guppy
@@ -100,8 +100,8 @@ class qft[n_qft: nat]:  # noqa: D101
                 _iqft_kernel(qs)
         else:
             temp_control = qubit()
-            cnx_ancilla = CNXPartialAndLadder.compute(controls, temp_control)
+            cnx_ancilla = CNXPartialAndLadder.default().compute(controls, temp_control)
             with control(temp_control):
                 _iqft_kernel(qs)
-            CNXPartialAndLadder.uncompute(controls, cnx_ancilla, temp_control)
+            CNXPartialAndLadder.default().uncompute(controls, cnx_ancilla, temp_control)
             discard(temp_control)

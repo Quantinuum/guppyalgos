@@ -295,11 +295,11 @@ class _toffoli_ladder_apply_from_inds[n_q: nat, n_gates: nat]:
     ) -> None:
         """Apply the Toffoli gates under the AND of the controls."""
         ctrl = qubit()
-        work = CNXPartialAndLadder.compute(controls, ctrl)
+        work = CNXPartialAndLadder.default().compute(controls, ctrl)
         for i, j, k in gate_indices:
             if i < n_q and j < n_q and k < n_q:
                 _toffoli_extra_ctrl(q, i, j, k, ctrl)
-        CNXPartialAndLadder.uncompute(controls, work, ctrl)
+        CNXPartialAndLadder.default().uncompute(controls, work, ctrl)
         discard(ctrl)
 
     @guppy
@@ -313,11 +313,11 @@ class _toffoli_ladder_apply_from_inds[n_q: nat, n_gates: nat]:
         reversed_inds = gate_indices.mutable_copy()
         reversed_inds.reverse_in_place()
         ctrl = qubit()
-        work = CNXPartialAndLadder.compute(controls, ctrl)
+        work = CNXPartialAndLadder.default().compute(controls, ctrl)
         for i, j, k in reversed_inds:
             if i < n_q and j < n_q and k < n_q:
                 _toffoli_extra_ctrl(q, i, j, k, ctrl)
-        CNXPartialAndLadder.uncompute(controls, work, ctrl)
+        CNXPartialAndLadder.default().uncompute(controls, work, ctrl)
         discard(ctrl)
 
 
@@ -451,10 +451,10 @@ class _toffoli_ladder_apply_from_labeled_inds[n_q: nat, n_gates: nat, n_a: nat]:
     ) -> None:
         """Apply the Toffoli gates under the AND of the controls."""
         ctrl = qubit()
-        work = CNXPartialAndLadder.compute(controls, ctrl)
+        work = CNXPartialAndLadder.default().compute(controls, ctrl)
         for gate in labeled_indices:
             _labeled_toffoli_extra_ctrl(q, anc, gate, ctrl)
-        CNXPartialAndLadder.uncompute(controls, work, ctrl)
+        CNXPartialAndLadder.default().uncompute(controls, work, ctrl)
         discard(ctrl)
 
     @guppy
@@ -472,10 +472,10 @@ class _toffoli_ladder_apply_from_labeled_inds[n_q: nat, n_gates: nat, n_a: nat]:
         reversed_inds = labeled_indices.mutable_copy()
         reversed_inds.reverse_in_place()
         ctrl = qubit()
-        work = CNXPartialAndLadder.compute(controls, ctrl)
+        work = CNXPartialAndLadder.default().compute(controls, ctrl)
         for gate in reversed_inds:
             _labeled_toffoli_extra_ctrl(q, anc, gate, ctrl)
-        CNXPartialAndLadder.uncompute(controls, work, ctrl)
+        CNXPartialAndLadder.default().uncompute(controls, work, ctrl)
         discard(ctrl)
 
 
