@@ -142,14 +142,14 @@ def hamming_weight[n: nat](
     array[qubit, comptime(num_hamming_weight_bits(n))],
     array[qubit, comptime(2 * n - num_hamming_weight_bits(n))],  # ty: ignore[unsupported-operator]
 ]:
-    """Compute hamming weight of a register a log size register using a tree of adders.
+    """Compute Hamming weight of a register a log size register.
 
-    The circuit takes in n qubits in `main_reg` and computes the hamming weight of
+    The circuit takes in n qubits in `main_reg` and computes the Hamming weight of
     `main_reg` onto roughly log2(n) qubits (see num_hamming_weight_bits) using n ancilla
     while the rest of the qubits from `main_reg` and `ancilla` become junk that must be
     uncomputed.
 
-    The guppy function returns the hamming weight register and the junk register.
+    Returns the Hamming weight register and the junk register.
 
     UNSAFE:
         Leave main_reg argument in an invalid state, must be uncomputed using
@@ -216,7 +216,7 @@ def hamming_weight_uncompute[n: nat](
     ham_reg: array[qubit, comptime(num_hamming_weight_bits(n))] @ owned,  # ty: ignore[not-subscriptable]
     junk_reg: array[qubit, comptime(2 * n - num_hamming_weight_bits(n))] @ owned,  # ty: ignore[not-subscriptable, unsupported-operator]
 ) -> None:
-    """Uncompute the hamming weight of a register.
+    """Uncompute the Hamming weight of a register.
 
     The circuit takes in nhambits qubits in `ham_reg` and 2*n-nhambits junk qubits
     in `junk_reg`, as produced by `hamming_weight` and uncomputes the the circuit
