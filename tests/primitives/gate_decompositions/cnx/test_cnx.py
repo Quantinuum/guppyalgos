@@ -10,7 +10,7 @@ from guppylang.decorator import guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.builtins import array, control, dagger, nat
 from guppylang.std.debug import state_output
-from guppylang.std.quantum import discard, discard_array, h, qubit, toffoli
+from guppylang.std.quantum import discard, discard_array, h, qubit
 from selene_sim import Quest
 
 from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
@@ -20,7 +20,6 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx import (
     cnx_single_ancilla,
     cnx_toffoli_ladder,
 )
-
 from guppyalgos.primitives.gate_decompositions.cnx.cnx_cca import (
     cat_cca,
     cnx_cca_logdepth,
@@ -30,7 +29,6 @@ from guppyalgos.primitives.gate_decompositions.cnx.cnx_teleportation import (
     _get_num_ancillas_cnx_teleportation,
     cnx_teleportation,
 )
-from guppyalgos.primitives.gate_decompositions.toffoli import toffoli_temp_and
 from guppyalgos.testing import (
     assert_unitary_modifiers,
     get_total_state_on_only_specified_registers,
@@ -259,9 +257,7 @@ def test_cat_cca_modifier_compilation() -> None:
 
 
 @pytest.mark.parametrize("n_controls", [0, 1, 2, 3, 5])
-def test_cnx_toffoli_ladder_implementations(
-    n_controls: int
-) -> None:
+def test_cnx_toffoli_ladder_implementations(n_controls: int) -> None:
     """Verify default and selected Toffoli gates, including workspace cleanup."""
 
     @guppy
