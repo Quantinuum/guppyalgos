@@ -8,7 +8,7 @@ import numpy as np
 from guppylang import comptime, guppy
 from guppylang.defs import GuppyFunctionDefinition
 from guppylang.std.angles import angle, pi
-from guppylang.std.builtins import array, dagger, nat, output
+from guppylang.std.builtins import Unitary, array, control, dagger, nat, output
 from guppylang.std.debug import state_output
 from guppylang.std.quantum import (
     collect_measurements,
@@ -21,6 +21,7 @@ from guppylang.std.quantum import (
 from numpy.typing import NDArray
 
 from guppyalgos.algorithms.phase_estimation import iqpe, qpe
+from guppyalgos.algorithms.time_evolution.trotter import ham_sim_trotter
 from guppyalgos.primitives.state_preparation.uniform import uniform_state
 from guppyalgos.primitives.subroutines.qft import qft
 from guppyalgos.testing import switch_endianness
@@ -228,23 +229,21 @@ def make_simple_qpe_kickback_program[n_state: nat](
 
 
 def make_trotter_power_oracle[n_trotter_state: nat](
-    controlled_step: GuppyFunctionDefinition[
-        [qubit, array[qubit, n_trotter_state], float], None
-    ],
+    step: Unitary[[array[qubit, n_trotter_state], float], None],
     time_step: float,
     n_state_qubits: int,
 ) -> GuppyFunctionDefinition[[qubit, array[qubit, n_trotter_state], int], None]:
-    """Return the powered oracle wrapper used by the trotter QPE tests."""
+    """Adapt a Trotter step to the controlled power oracle expected by QPE."""
 
     @guppy
     @no_type_check
     def power_oracle(
-        control: qubit,
+        control_qubit: qubit,
         state_reg: array[qubit, n_state_qubits],
-        power: int,
+        exponent: int,
     ) -> None:
-        for _ in range(power):
-            controlled_step(control, state_reg, time_step)
+        with control(control_qubit):
+            ham_sim_trotter(state_reg, step, exponent, time_step)
 
     return power_oracle
 

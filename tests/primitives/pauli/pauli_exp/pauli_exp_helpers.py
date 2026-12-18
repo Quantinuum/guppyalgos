@@ -14,7 +14,7 @@ def pauli_exp_matrix(
 ) -> NDArray[np.complex128]:
     """Return the classical reference matrix for ``exp(-i pi theta P / 2)``."""
     pauli_mat = (
-        zqo.RealTermSum.from_str(str(pauli_string), n_state_qubits)
+        zqo.String.from_str(str(pauli_string), n_state_qubits)
         .to_sparse_matrix(little_endian)
         .toarray()
     )
