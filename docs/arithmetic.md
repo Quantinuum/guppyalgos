@@ -124,6 +124,9 @@ def compare(a_qreg: array[qubit, 3], b_qreg: array[qubit, 3], flag: qubit) -> No
   comparator while the inputs are unchanged.
 - Cuccaro-based comparison is also available; check its argument convention
   and ladder options when choosing an implementation.
+- `comparator_ripple_gidney` implements Gidney's measurement-based uncomputation
+  comparator ($4n$ T gates, $n$ internal clean ancillas) and supports the
+  `dagger` and `control` modifiers.
 
 ## Incrementing a register
 
