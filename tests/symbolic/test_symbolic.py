@@ -348,6 +348,21 @@ def fanout_from_mask(n):
     return fanout_from_data(fanout_mask(n), fanout_basic)
 
 
+def nested_fanout_from_mask(n):
+    """Select alternating columns across two registers using log fanout."""
+    return fanout_from_data(
+        [[i % 2 == row for i in range(n)] for row in range(2)], fanout_log
+    )
+
+
+def nested_masked_fanout(c, regs):
+    """Flip even positions in the first register and odd ones in the second."""
+    return c, [
+        SymInt(x ^ c if i % 2 == row else x for i, x in enumerate(reg))
+        for row, reg in enumerate(regs)
+    ]
+
+
 def selectswap_on_entries(n):
     """Return SelectSWAP on n registers using ``selectswap_entries(n, 3)``."""
     return selectswap(selectswap_entries(n, 3), n)
@@ -642,7 +657,24 @@ CASES: list[tuple] = [
     (equality, "nnq", equal, SIZES, (), lambda n: int(n >= 3)),
     (fanout_basic, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
     (fanout_log, "qn", fanout, SIZES, (), 0, Modifiers(UnitaryFlags.Unitary)),
-    (fanout_from_mask, "qn", masked_fanout, SIZES, (), None),
+    (
+        fanout_from_mask,
+        "qn",
+        masked_fanout,
+        SIZES,
+        (),
+        0,
+        Modifiers(UnitaryFlags.Unitary, n_controls=2),
+    ),
+    (
+        nested_fanout_from_mask,
+        ("q", "array[array[qubit, {n}], 2]"),
+        nested_masked_fanout,
+        [1, 3, 4],
+        (),
+        0,
+        Modifiers(UnitaryFlags.Unitary),
+    ),
     (ccx_v_chain, "nnq", toffoli_v_chain, SIZES, (), 0),
     (ccx_v_chain_logdepth, "nnq", toffoli_v_chain, SIZES, (), 0),
     (
