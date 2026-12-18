@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from enum import IntEnum
 from itertools import chain
 from typing import Any, no_type_check
@@ -804,6 +805,7 @@ def assert_unitary_modifiers[n_state: nat](
     endianness: Endianness = Endianness.BIG,
     n_extra_qubits: int = 0,
     threshold: float = 1e-8,
+    simulator: Simulator | Callable[[str], Simulator] | None = None,
 ) -> None:
     """Check forward unitarity and the dagger, control, and controlled dagger modes.
 
@@ -836,15 +838,24 @@ def assert_unitary_modifiers[n_state: nat](
 
     Specialized tests can be added case by case when another strategy is
     available, including for promised-input routines. ``threshold`` is the
-    absolute tolerance. Assertion and extraction errors identify the mode;
-    nonunitary matrices and incorrect unitary matrices have distinct messages.
+    absolute tolerance. Pass ``simulator`` to replay a fixed measurement branch
+    during matrix extraction. A simulator factory receives the mode name
+    (``Forward``, ``Dagger``, ``Control``, or ``Controlled dagger``), allowing
+    different replay sequences for each mode. Errors identify the mode and
+    distinguish nonunitary matrices from incorrect unitary matrices.
     """
 
     def extract(
         wrapper: GuppyFunctionDefinition, width: int, mode: str
     ) -> NDArray[np.complex128]:
         try:
-            return get_unitary(wrapper, width, endianness, n_extra_qubits)
+            return get_unitary(
+                wrapper,
+                width,
+                endianness,
+                n_extra_qubits,
+                simulator=simulator(mode) if callable(simulator) else simulator,
+            )
         except ValueError as exc:
             raise ValueError(f"{mode} mode: matrix extraction failed: {exc}") from exc
         except AssertionError as exc:
